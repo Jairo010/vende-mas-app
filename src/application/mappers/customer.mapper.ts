@@ -33,6 +33,8 @@ export class CustomerMapper {
       assignedSellerId: dto.assignedSellerId,
       // Servers before zones do not send it.
       zoneId: dto.zoneId ?? null,
+      // Servers before ADR 0046 do not send it.
+      awaitingRoute: dto.awaitingRoute ?? false,
       createdById: dto.createdById,
       externalId: dto.externalId,
       billingSyncStatus: pickEnum<BillingSyncStatus>(

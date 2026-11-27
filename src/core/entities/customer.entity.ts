@@ -23,6 +23,8 @@ export interface CustomerProps {
   storePhotoLocalUri: string | null;
   assignedSellerId: string | null;
   zoneId: string | null;
+  /** Waiting for the CRM to give it a route: not shown in lists or the agenda (API ADR 0046). */
+  awaitingRoute: boolean;
   createdById: string | null;
   externalId: string | null;
   billingSyncStatus: BillingSyncStatus;
@@ -51,6 +53,7 @@ export class CustomerEntity {
   public readonly storePhotoLocalUri: string | null;
   public readonly assignedSellerId: string | null;
   public readonly zoneId: string | null;
+  public readonly awaitingRoute: boolean;
   public readonly createdById: string | null;
   public readonly externalId: string | null;
   public readonly billingSyncStatus: BillingSyncStatus;
@@ -77,6 +80,7 @@ export class CustomerEntity {
     this.storePhotoLocalUri = props.storePhotoLocalUri;
     this.assignedSellerId = props.assignedSellerId;
     this.zoneId = props.zoneId;
+    this.awaitingRoute = props.awaitingRoute;
     this.createdById = props.createdById;
     this.externalId = props.externalId;
     this.billingSyncStatus = props.billingSyncStatus;

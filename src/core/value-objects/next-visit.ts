@@ -1,38 +1,44 @@
-import type { Installment } from '../types/collection.types';
 import type { VisitOutcome, VisitType } from '../types/visit.types';
-import { toCents } from './payment-schedule';
+
+/** Outcomes that mean a sale was taken in the visit. */
+const SALE_OUTCOMES: readonly VisitOutcome[] = ['SALE_CLOSED', 'ORDER_TAKEN'];
 
 export interface FinishedVisitFacts {
   type: VisitType;
   outcome: VisitOutcome | null;
-  /** The customer's installments still owing something, after the visit. */
-  pendingInstallments: readonly Pick<Installment, 'dueDate' | 'amount' | 'paidAmount'>[];
-}
-
-export interface NextVisitSuggestion {
-  type: VisitType;
-  /** ISO instant of the next installment due after `now`, when there is one to go for. */
-  dueDate: string | null;
+  /** The customer said they are not interested: no next visit (app ADR 0015). */
+  lost: boolean;
+  /** Sales taken in this visit (orders linked to it). */
+  ordersTaken: number;
+  /** The customer still owes something after the visit. */
+  owes: boolean;
+  /** Other collection visits of the customer still pending (tasks of its sales). */
+  otherPendingCollections: number;
 }
 
 /**
- * What the mandatory next visit opens with (app ADR 0015, API ADR 0044):
- * - after a collection the customer still owes → another collection, on the next installment
- *   due after today (the wizard snaps it to a route day; one week when none is ahead);
- * - after a collection that left nothing owed → an order visit;
- * - a closed sale → an order visit; otherwise the same type.
+ * Whether the seller must schedule the next visit (app ADR 0022, API ADR 0047):
+ * - NONE: the customer is lost; or a sale was taken (its collection tasks come with it); or the
+ *   customer still owes and has a collection task ahead;
+ * - AUTO_COLLECTION: the customer still owes and this was its last task: the server plans the
+ *   next one for next week by itself;
+ * - ASK: nothing is planned for the customer: the seller schedules the next visit.
  */
-export function suggestNextVisit(facts: FinishedVisitFacts, now: Date): NextVisitSuggestion {
-  const owing = facts.pendingInstallments.filter(
-    (installment) => toCents(installment.amount) > toCents(installment.paidAmount),
-  );
-  if (facts.type === 'COLLECTION') {
-    if (owing.length === 0) return { type: 'ORDER', dueDate: null };
-    const ahead = owing
-      .map((installment) => installment.dueDate)
-      .filter((dueDate) => new Date(dueDate).getTime() > now.getTime())
-      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
-    return { type: 'COLLECTION', dueDate: ahead[0] ?? null };
-  }
-  return { type: facts.outcome === 'SALE_CLOSED' ? 'ORDER' : facts.type, dueDate: null };
+export type FollowUpNeed = 'NONE' | 'AUTO_COLLECTION' | 'ASK';
+
+export function followUpNeed(facts: FinishedVisitFacts): FollowUpNeed {
+  if (facts.lost) return 'NONE';
+  const saleTaken =
+    facts.ordersTaken > 0 || (facts.outcome !== null && SALE_OUTCOMES.includes(facts.outcome));
+  if (saleTaken) return 'NONE';
+  if (facts.owes) return facts.otherPendingCollections > 0 ? 'NONE' : 'AUTO_COLLECTION';
+  return 'ASK';
+}
+
+/**
+ * Type the next visit opens with, when the seller has to schedule it: after a collection that
+ * left nothing owed, an order visit; otherwise the same type.
+ */
+export function suggestNextVisitType(type: VisitType): VisitType {
+  return type === 'COLLECTION' ? 'ORDER' : type;
 }

@@ -15,7 +15,8 @@ export interface OrderDraft {
   /** Local delivery day; null = server default (one week). */
   deliveryDate: DateKey | null;
   /** How the customer pays; null = once, on the delivery day. */
-  paymentPlan: { type: PaymentPlanType; installments: number; firstDueDate: DateKey } | null;
+  /** How the customer pays; the dates follow the delivery (API ADR 0046). */
+  paymentPlan: { type: PaymentPlanType; installments: number } | null;
 }
 
 /** One draft per visit, or per customer when the order is taken outside a visit. */

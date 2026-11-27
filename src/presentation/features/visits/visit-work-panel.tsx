@@ -100,7 +100,11 @@ export function VisitWorkPanel({
         <VisitOrdersCard
           orders={orders}
           onTakeOrder={onTakeOrder}
-          description={es.visits.order.description}
+          description={
+            visit.type === 'COLLECTION'
+              ? es.visits.order.collectionDescription
+              : es.visits.order.description
+          }
         />
       ) : null}
 

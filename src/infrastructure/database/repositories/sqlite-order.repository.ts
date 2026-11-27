@@ -20,7 +20,8 @@ import {
 } from '@/core/value-objects/payment-schedule';
 import type { PaymentPlanType } from '@/core/types/collection.types';
 import type { CreateOrderRequestDto } from '@/infrastructure/api/dto/order.dto';
-import { toZonedIsoString } from '@/shared/utils/date';
+import { toDateKey, toZonedIsoString, zonedInstant } from '@/shared/utils/date';
+import { collectionDates } from '@/core/value-objects/collection-calendar';
 import { CatalogRowMapper } from '../mappers/catalog-row.mapper';
 import { readCollectionsSettings } from '../collections-settings.store';
 import { CustomerRowMapper } from '../mappers/customer-row.mapper';
@@ -39,17 +40,33 @@ import {
   promotions,
   receivableInstallments,
   receivables,
+  routeDays,
 } from '../schema';
 import { defaultRepositoryContext, type RepositoryContext } from './repository.context';
 
 const DEFAULT_ORDER_LIMIT = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Same defaults as the API: delivery in a week; weekly plans start a week after delivery. */
+/** Only for older callers without a delivery date: the API requires one (ADR 0046). */
 const DEFAULT_DELIVERY_DAYS = 7;
-const WEEKLY_FIRST_PAYMENT_DAYS = 7;
+/** Due instants are noon of their local day, away from day boundaries. */
+const DUE_TIME = '12:00';
 
 export class SqliteOrderRepository implements IOrderRepositoryPort {
   constructor(private readonly ctx: RepositoryContext = defaultRepositoryContext) {}
+
+  /** First payment of a sale: the customer's route day of the week after the delivery. */
+  private firstDueDate(tx: DbExecutor, zoneId: string | null, deliveryDate: Date): Date {
+    const weekdays = zoneId
+      ? tx
+          .select({ weekday: routeDays.weekday })
+          .from(routeDays)
+          .where(eq(routeDays.zoneId, zoneId))
+          .all()
+          .map((row) => row.weekday)
+      : [];
+    const [day] = collectionDates(toDateKey(deliveryDate), weekdays, 1);
+    return zonedInstant(day as ReturnType<typeof toDateKey>, DUE_TIME);
+  }
 
   public async findAll(filter: OrderFilter = {}): Promise<OrderEntity[]> {
     const conditions: SQL[] = [];
@@ -129,11 +146,8 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
         : new Date(now.getTime() + DEFAULT_DELIVERY_DAYS * DAY_MS);
       const planType: PaymentPlanType = input.paymentPlan?.type ?? 'SINGLE';
       const installmentsCount = planType === 'WEEKLY' ? (input.paymentPlan?.installments ?? 2) : 1;
-      const firstDueDate = input.paymentPlan?.firstDueDate
-        ? new Date(input.paymentPlan.firstDueDate)
-        : planType === 'WEEKLY'
-          ? new Date(deliveryDate.getTime() + WEEKLY_FIRST_PAYMENT_DAYS * DAY_MS)
-          : deliveryDate;
+      // Collected from the week after the delivery, on the customer's route day (API ADR 0046).
+      const firstDueDate = this.firstDueDate(tx, customer.zoneId, deliveryDate);
 
       tx.insert(orders)
         .values({
@@ -158,10 +172,9 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
         .run();
       tx.insert(orderItems).values(lines).run();
 
-      // Its account receivable, with the order id (the server creates the same one), so a
-      // down payment can be collected before the order is synced. With manual invoicing the
-      // order owes nothing yet: the receivable comes in a pull once the office invoices it.
-      if (readCollectionsSettings(tx).receivableOpensOn === 'ORDER') {
+      // Its account receivable, with the order id (the server creates the same one), so it can be
+      // collected before the order is synced. It opens with the sale, invoiced or not (ADR 0046).
+      {
         tx.insert(receivables)
           .values({
             id,

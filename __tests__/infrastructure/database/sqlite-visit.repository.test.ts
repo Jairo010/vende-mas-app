@@ -351,4 +351,18 @@ describe('SqliteVisitRepository', () => {
     await repository.start(early.id, {});
     expect((await repository.findInProgress(SELLER.userId))?.id).toBe(early.id);
   });
+
+  it('leaves the customers awaiting their route out of the agenda (API ADR 0046)', async () => {
+    const visit = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T13:00:00.000Z' },
+      SELLER,
+    );
+    db.update(customers).set({ awaitingRoute: true }).run();
+    const day = { from: '2026-10-14T05:00:00.000Z', to: '2026-10-15T04:59:59.999Z' };
+
+    expect(await repository.findByRange(day)).toEqual([]);
+    // Asking for that customer's visits still finds them.
+    const own = await repository.findByRange({ ...day, customerId: 'customer-1' });
+    expect(own.map((item) => item.id)).toEqual([visit.id]);
+  });
 });

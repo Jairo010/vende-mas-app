@@ -64,7 +64,8 @@ describe('SqliteOrderRepository', () => {
       ],
       // Explicit dates so the server builds exactly the same installments.
       estimatedDeliveryDate: '2026-10-21T09:30:00-05:00',
-      paymentPlan: { type: 'SINGLE', firstDueDate: '2026-10-21T09:30:00-05:00' },
+      // Collected the week after the delivery; without a route, a week later (API ADR 0046).
+      paymentPlan: { type: 'SINGLE', firstDueDate: '2026-10-28T12:00:00-05:00' },
     });
 
     const [listed] = await repository.findAll({ visitId: 'visit-1' });

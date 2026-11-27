@@ -35,6 +35,11 @@ export const customers = sqliteTable(
     assignedSellerId: text('assigned_seller_id'),
     /** Zone of the customer (weekly routes are planned by zone). */
     zoneId: text('zone_id'),
+    /**
+     * Billing data in, zone missing (API ADR 0046): hidden from the lists and the agenda until
+     * the CRM gives it a route. Its sales stay visible.
+     */
+    awaitingRoute: integer('awaiting_route', { mode: 'boolean' }).notNull().default(false),
     createdById: text('created_by_id'),
     externalId: text('external_id'),
     billingSyncStatus: text('billing_sync_status').notNull().default('NOT_REQUIRED'),

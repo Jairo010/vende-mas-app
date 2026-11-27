@@ -6,12 +6,7 @@ import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useTeamSellers } from '@/application/hooks/team/use-team-sellers';
 import { useRouteDays } from '@/application/hooks/route/use-route-days';
 import { useScheduleVisit } from '@/application/hooks/visits/use-schedule-visit';
-import {
-  isRouteDay,
-  nextRouteDayFrom,
-  quickVisitDates,
-  routeWeekdaysOf,
-} from '@/application/route/route-days';
+import { nextWeekRouteDay, routeWeekdaysOf } from '@/application/route/route-days';
 import { VISIT_TYPES, type VisitType } from '@/core/types/visit.types';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { notify } from '@/presentation/components/feedback/toast';
@@ -20,7 +15,6 @@ import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import {
   CustomerStep,
   isSelectionAllowed,
-  needsActivation,
   type CustomerSelection,
 } from '@/presentation/features/visits/new-visit/customer-step';
 import { ScheduleStep } from '@/presentation/features/visits/new-visit/schedule-step';
@@ -68,13 +62,13 @@ function suggestedTime(date: DateKey): string {
 
 /**
  * New visit wizard: type → customer (search, or a prospect created on the spot) → date,
- * optional time, seller and notes. A seller only picks the route days of the customer (API ADR
- * 0038). The next visit of a finished one opens on the date, one week ahead (app ADR 0015).
+ * optional time, seller and notes. Any day will do (API ADR 0047): "Siguiente semana" takes the
+ * customer's route day of next week, "Elegir fecha" any other one (app ADR 0022).
  */
 export default function NewVisitScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<NewVisitParams>();
-  const { isAdmin, isSupervisor, isSeller } = useAuthSession();
+  const { isAdmin, isSupervisor } = useAuthSession();
   const canAssignSeller = isAdmin || isSupervisor;
   const isFollowUp = Boolean(params.parentVisitId);
   // Type and customer come from the finished visit: straight to the date.
@@ -84,7 +78,7 @@ export default function NewVisitScreen() {
   const [type, setType] = useState<VisitType | null>(() => parseType(params.type));
   const [selection, setSelection] = useState<CustomerSelection | null>(null);
   const [date, setDate] = useState<DateKey>(() => initialDate(params.date));
-  // Until the seller picks one, the date follows the customer's route days.
+  // Until the seller picks one, a follow-up goes to next week's route day.
   const [dateChosen, setDateChosen] = useState(false);
   // No time by default: the visit is planned for the day; the real start/end are recorded.
   const [time, setTime] = useState<string | null>(null);
@@ -102,22 +96,15 @@ export default function NewVisitScreen() {
   // The next visit is another day: today is the visit just finished.
   const minDate = isFollowUp ? addDays(today, 1) : today;
   const zoneId = selection?.kind === 'existing' ? selection.customer.zoneId : null;
-  // Admins and supervisors plan the routes: only a seller is held to the days of theirs.
-  const weekdays = useMemo(
-    () => (isSeller ? routeWeekdaysOf(zoneId, routeDays) : []),
-    [isSeller, zoneId, routeDays],
-  );
-  const quickDates = quickVisitDates(today, weekdays);
+  const weekdays = useMemo(() => routeWeekdaysOf(zoneId, routeDays), [zoneId, routeDays]);
+  const nextWeekDate = nextWeekRouteDay(today, weekdays);
   const scheduledDate = dateChosen
     ? date
     : isFollowUp
-      ? // The next installment's day when the finished visit suggests one (ADR 0044), else a week.
-        date >= minDate
-        ? nextRouteDayFrom(date, weekdays)
-        : quickDates.WEEK
-      : nextRouteDayFrom(date < minDate ? minDate : date, weekdays);
-  const isDateEnabled =
-    weekdays.length > 0 ? (day: DateKey) => isRouteDay(day, weekdays) : undefined;
+      ? nextWeekDate
+      : date < minDate
+        ? minDate
+        : date;
 
   // Follow-up / visit from a customer: preselect it once it is read from the device.
   useEffect(() => {
@@ -128,15 +115,10 @@ export default function NewVisitScreen() {
 
   const changeType = (next: VisitType) => {
     setType(next);
-    // Orders and collections only for ACTIVE customers: drop a selection that no longer fits,
-    // except a saved prospect, which the step offers to activate (a follow-up keeps its
-    // customer; the step explains why it cannot continue).
+    // Orders and collections only for ACTIVE customers: drop a selection that no longer fits
+    // (a follow-up keeps its customer; the step explains why it cannot continue).
     if (!isFollowUp) {
-      setSelection((current) =>
-        current && (isSelectionAllowed(next, current) || needsActivation(next, current))
-          ? current
-          : null,
-      );
+      setSelection((current) => (current && isSelectionAllowed(next, current) ? current : null));
     }
   };
 
@@ -151,10 +133,6 @@ export default function NewVisitScreen() {
     if (!type || !selection) return;
     if (scheduledDate < minDate) {
       setScheduleError(es.newVisit.pastDayError);
-      return;
-    }
-    if (!isRouteDay(scheduledDate, weekdays)) {
-      setScheduleError(es.newVisit.notRouteDayError);
       return;
     }
     // Without a time the visit is stored at the local midnight of its day.
@@ -242,8 +220,7 @@ export default function NewVisitScreen() {
             <ScheduleStep
               date={scheduledDate}
               minDate={minDate}
-              quickDates={quickDates}
-              isDateEnabled={isDateEnabled}
+              nextWeekDate={nextWeekDate}
               time={time}
               suggestedTime={suggestedTime(scheduledDate)}
               notes={notes}

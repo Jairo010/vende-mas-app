@@ -7,6 +7,9 @@ import { useCartProducts } from '@/application/hooks/catalog/use-cart-products';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useCreateOrder } from '@/application/hooks/orders/use-create-order';
 import { useVisit } from '@/application/hooks/visits/use-visit';
+import { useRouteDays } from '@/application/hooks/route/use-route-days';
+import { routeWeekdaysOf } from '@/application/route/route-days';
+import { collectionDates } from '@/core/value-objects/collection-calendar';
 import type { ProductEntity } from '@/core/entities/product.entity';
 import type { SaleVehicle } from '@/core/types/catalog.types';
 import { priceOrder } from '@/core/value-objects/order-pricing';
@@ -28,7 +31,7 @@ import { CustomerBalanceCard } from '@/presentation/features/collections/custome
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { es } from '@/shared/i18n/es';
-import { toZonedIsoString, zonedInstant } from '@/shared/utils/date';
+import { toZonedIsoString, zonedInstant, type DateKey } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 import { orderDraftKey, useOrderDraftStore, type OrderDraft } from '@/stores/order-draft.store';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
@@ -109,7 +112,14 @@ export default function NewOrderScreen() {
   // Credit rule (server setting): no new orders while installments are overdue.
   const blockedByOverdue = settings.blockOrdersWhenOverdue && balance.overdue > 0;
   const canTakeOrders = (customer?.canTakeOrders() ?? false) && !blockedByOverdue;
-  const paymentPlan = draft?.paymentPlan ?? defaultPaymentPlan(draft?.deliveryDate ?? null);
+  const paymentPlan = draft?.paymentPlan ?? defaultPaymentPlan();
+  // Collected from the week after the delivery, on the customer's route day (API ADR 0046).
+  const { routeDays } = useRouteDays();
+  const routeWeekdays = routeWeekdaysOf(customer?.zoneId, routeDays);
+  const firstDueDate = draft?.deliveryDate
+    ? (collectionDates(draft.deliveryDate, routeWeekdays, 1)[0] as DateKey)
+    : null;
+  const [deliveryError, setDeliveryError] = useState<string | undefined>(undefined);
 
   const changeQuantity = (productId: string, quantity: number) => {
     if (!customerId || !key) return;
@@ -128,14 +138,17 @@ export default function NewOrderScreen() {
 
   const confirm = async () => {
     if (!customerId || !key || priced.lines.length === 0 || unavailable.length > 0) return;
+    if (!draft?.deliveryDate) {
+      setDeliveryError(es.orders.review.deliveryRequired);
+      notify.warning(es.orders.review.deliveryRequired);
+      return;
+    }
     try {
       const order = await createOrder({
         customerId,
         visitId: visitId ?? undefined,
         items: priced.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
-        estimatedDeliveryDate: draft?.deliveryDate
-          ? toZonedIsoString(zonedInstant(draft.deliveryDate, '12:00'))
-          : undefined,
+        estimatedDeliveryDate: toZonedIsoString(zonedInstant(draft.deliveryDate, '12:00')),
         notes: draft?.notes.trim() || undefined,
         paymentPlan: toPaymentPlanInput(paymentPlan),
       });
@@ -267,11 +280,17 @@ export default function NewOrderScreen() {
               unavailable={unavailable}
               onChangeQuantity={changeQuantity}
               deliveryDate={draft?.deliveryDate ?? null}
-              onChangeDeliveryDate={(date) => key && updateDraft(key, { deliveryDate: date })}
+              onChangeDeliveryDate={(date) => {
+                setDeliveryError(undefined);
+                if (key) updateDraft(key, { deliveryDate: date });
+              }}
               notes={draft?.notes ?? ''}
               onChangeNotes={(notes) => key && updateDraft(key, { notes })}
               paymentPlan={paymentPlan}
               onChangePaymentPlan={(plan) => key && updateDraft(key, { paymentPlan: plan })}
+              firstDueDate={firstDueDate}
+              provisionalDates={routeWeekdays.length === 0}
+              deliveryError={deliveryError}
             />
           </ScrollView>
           <StickyFooter>

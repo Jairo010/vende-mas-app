@@ -285,12 +285,14 @@ export const es = {
     sale: {
       prospectTitle: 'Para cerrar la venta faltan los datos de facturación',
       prospectDescription:
-        'El prospecto pasará a cliente activo y se enviará al sistema de facturación.',
+        'Registra sus datos de facturación para la venta. Será cliente cuando se le asigne una ruta en el CRM.',
       readyDescription: 'Arma la venta antes de finalizar la visita.',
     },
     order: {
       title: 'Venta',
       description: 'Arma la venta con el catálogo guardado en el teléfono.',
+      collectionDescription:
+        '¿El cliente quiere otro pedido? Toma la venta en esta misma visita: sus cobros se agendan solos.',
       linked: 'Ventas de esta visita',
       none: 'Aún no hay ventas en esta visita.',
     },
@@ -307,6 +309,7 @@ export const es = {
       title: '¿Cuándo vuelves?',
       description: 'Agenda la próxima visita a este cliente.',
       required: 'Agenda la próxima visita para salir de esta visita.',
+      autoCollection: 'Aún debe: el cobro quedará agendado para la próxima semana.',
     },
     lose: {
       title: '¿Al cliente ya no le interesa?',
@@ -320,8 +323,7 @@ export const es = {
     reschedule: {
       title: 'Reprogramar visita',
       confirm: 'Reprogramar',
-      routeDays: 'Días de tu ruta con este cliente',
-      chooseDay: 'Elige uno de los días de tu ruta',
+      chooseDay: 'Elige el día',
     },
     postpone: {
       title: 'Volver más tarde',
@@ -366,10 +368,9 @@ export const es = {
       COLLECTION: 'Cobrar facturas pendientes a un cliente activo.',
     },
     onlyActiveHint:
-      'Las visitas de venta y cobro son para clientes activos. Si eliges un prospecto, podrás activarlo con sus datos de facturación.',
-    prospectNeedsBilling:
-      'Este prospecto aún no está activo. Completa sus datos de facturación para agendarle una venta o cobro.',
-    activateProspect: 'Activar cliente',
+      'Las visitas de venta y cobro son para clientes activos. A un prospecto agéndale una visita de prospecto.',
+    prospectNeedsOpportunity:
+      'Este prospecto aún no es cliente. Agéndale una visita de prospecto: pasa a cliente con su primera venta.',
     searchPlaceholder: 'Buscar cliente o prospecto...',
     noCustomers: 'No hay clientes que coincidan.',
     newProspect: 'Nuevo prospecto',
@@ -403,10 +404,9 @@ export const es = {
     submit: 'Agendar visita',
     pastDateError: 'Elige una fecha y hora futuras',
     pastDayError: 'Elige hoy o una fecha futura',
-    quickDates: { WEEK: '1 semana', TWO_WEEKS: '2 semanas', MONTH: '1 mes' },
+    nextWeek: 'Siguiente semana',
+    pickDate: 'Elegir fecha',
     quickDate: (label: string, day: string) => `${label} · ${day}`,
-    routeDaysHint: 'Solo los días de tu ruta con este cliente.',
-    notRouteDayError: 'Elige uno de los días de tu ruta con este cliente',
   },
   customers: {
     title: 'Clientes',
@@ -441,9 +441,11 @@ export const es = {
     billing: {
       title: 'Datos de facturación',
       description:
-        'Con estos datos el prospecto pasa a cliente activo y se envía al sistema de facturación.',
-      submit: 'Guardar y activar cliente',
-      promoted: 'Cliente activado',
+        'Con estos datos se registra la venta y se envían al sistema de facturación. Será cliente cuando se le asigne una ruta en el CRM.',
+      submit: 'Registrar datos de facturación',
+      promoted: 'Datos de facturación registrados',
+      awaitingRoute:
+        'El cliente quedará activo cuando se le asigne una ruta en el CRM. Mientras tanto no aparecerá en tus clientes ni en tu agenda.',
       lookup: 'Buscar por RUC / cédula',
       notRegistered: 'No está registrado: se creará como cliente nuevo',
       registeredTitle: 'Ya es cliente',
@@ -625,8 +627,10 @@ export const es = {
     },
     review: {
       title: 'Revisar venta',
-      deliveryDate: 'Fecha de entrega',
-      deliveryHint: 'Si no eliges una, se entrega en 7 días.',
+      deliveryDate: 'Fecha de entrega (obligatoria)',
+      deliveryHint:
+        'Los cobros empiezan la semana siguiente a la entrega, en el día de ruta del cliente.',
+      deliveryRequired: 'Elige la fecha de entrega',
       notes: 'Notas de la venta',
       notesPlaceholder: 'Indicaciones de entrega, horario, contacto...',
       confirm: 'Confirmar venta',
@@ -637,9 +641,11 @@ export const es = {
     paymentPlan: {
       title: 'Forma de pago',
       installments: 'Número de cuotas',
-      firstDue: 'Primer pago',
-      singleDue: 'Fecha de pago',
       schedule: 'Cuotas',
+      needsDelivery: 'Elige la fecha de entrega para ver las fechas de pago.',
+      automatic: 'Fechas automáticas: el día de ruta de cada semana después de la entrega.',
+      provisional:
+        'Fechas provisionales: el cliente aún no tiene ruta; se ajustarán cuando el CRM se la asigne.',
       everyWeek: 'cada semana',
     },
     invoiceStates: {

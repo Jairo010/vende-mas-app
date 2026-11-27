@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import { VisitEntity } from '@/core/entities/visit.entity';
 import { CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
@@ -61,6 +61,13 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
     ];
     if (filter.statuses?.length) conditions.push(inArray(visits.status, filter.statuses));
     if (filter.customerId) conditions.push(eq(visits.customerId, filter.customerId));
+    // The agenda leaves out the customers awaiting their route (API ADR 0046); asking for one
+    // customer's visits still finds them.
+    else {
+      conditions.push(
+        or(isNull(customers.awaitingRoute), eq(customers.awaitingRoute, false)) as SQL,
+      );
+    }
 
     return this.ctx
       .db()

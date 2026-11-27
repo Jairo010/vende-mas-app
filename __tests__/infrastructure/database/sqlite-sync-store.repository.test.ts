@@ -62,6 +62,7 @@ function serverCustomer(overrides: Partial<CustomerProps> = {}): CustomerEntity 
     storePhotoLocalUri: null,
     assignedSellerId: SELLER.userId,
     zoneId: null,
+    awaitingRoute: false,
     createdById: null,
     externalId: 'EXT-1',
     billingSyncStatus: 'EXPORTED',

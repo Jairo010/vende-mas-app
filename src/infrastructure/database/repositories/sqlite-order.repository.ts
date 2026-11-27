@@ -5,12 +5,18 @@ import {
   OrderCustomerNotActiveError,
   OrderCustomerOverdueError,
   OrderEmptyError,
+  OrderNotEditableError,
   OrderNotFoundError,
   OrderProductUnavailableError,
 } from '@/core/errors/order.errors';
 import type { IOrderRepositoryPort } from '@/core/ports/order.repository.port';
 import type { ActorContext } from '@/core/ports/visit.repository.port';
-import type { CreateOrderInput, OrderFilter } from '@/core/types/order.types';
+import type {
+  CreateOrderInput,
+  CreateOrderLineInput,
+  OrderFilter,
+  UpdateOrderInput,
+} from '@/core/types/order.types';
 import { priceOrder } from '@/core/value-objects/order-pricing';
 import {
   buildSchedule,
@@ -19,7 +25,10 @@ import {
   toCents,
 } from '@/core/value-objects/payment-schedule';
 import type { PaymentPlanType } from '@/core/types/collection.types';
-import type { CreateOrderRequestDto } from '@/infrastructure/api/dto/order.dto';
+import type {
+  CreateOrderRequestDto,
+  UpdateOrderRequestDto,
+} from '@/infrastructure/api/dto/order.dto';
 import { toDateKey, toZonedIsoString, zonedInstant } from '@/shared/utils/date';
 import { collectionDates } from '@/core/value-objects/collection-calendar';
 import { CatalogRowMapper } from '../mappers/catalog-row.mapper';
@@ -41,6 +50,7 @@ import {
   receivableInstallments,
   receivables,
   routeDays,
+  visits,
 } from '../schema';
 import { defaultRepositoryContext, type RepositoryContext } from './repository.context';
 
@@ -108,46 +118,13 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
       if (!customer.canTakeOrders()) throw new OrderCustomerNotActiveError();
       this.assertNoOverdueBalance(tx, customer.id, now);
 
-      const items = input.items.map((item) => {
-        const product = tx.select().from(products).where(eq(products.id, item.productId)).get();
-        if (!product || !product.isActive) throw new OrderProductUnavailableError(item.productId);
-        return { product, quantity: item.quantity };
-      });
-      // Same promotion engine as the API: the local estimate matches the official order.
-      const activePromotions = tx
-        .select()
-        .from(promotions)
-        .where(and(lte(promotions.startsAt, nowIso), gte(promotions.endsAt, nowIso)))
-        .all()
-        .map(CatalogRowMapper.toPromotion);
-      const priced = priceOrder(items, activePromotions, now);
-      const totals = priced.totals;
-
-      const lines = priced.lines.map((line, index) => {
-        const { product } = items[index];
-        return {
-          id: this.ctx.newId(),
-          orderId: id,
-          productId: product.id,
-          productCode: product.code,
-          productName: product.name,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice,
-          discount: line.discount,
-          totalPrice: line.totalPrice,
-          taxRate: line.taxRate,
-          taxAmount: line.taxAmount,
-          promotionName: line.promotion?.name ?? null,
-        } satisfies OrderItemRow;
-      });
-
-      const deliveryDate = input.estimatedDeliveryDate
-        ? new Date(input.estimatedDeliveryDate)
-        : new Date(now.getTime() + DEFAULT_DELIVERY_DAYS * DAY_MS);
-      const planType: PaymentPlanType = input.paymentPlan?.type ?? 'SINGLE';
-      const installmentsCount = planType === 'WEEKLY' ? (input.paymentPlan?.installments ?? 2) : 1;
-      // Collected from the week after the delivery, on the customer's route day (API ADR 0046).
-      const firstDueDate = this.firstDueDate(tx, customer.zoneId, deliveryDate);
+      const { lines, totals } = this.priceLines(tx, id, input.items, now);
+      const { deliveryDate, planType, installmentsCount, firstDueDate } = this.planOf(
+        tx,
+        input,
+        customer.zoneId,
+        now,
+      );
 
       tx.insert(orders)
         .values({
@@ -242,6 +219,182 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
       if (!row) throw new OrderNotFoundError();
       return OrderRowMapper.toDomain(row, lines);
     });
+  }
+
+  public async update(
+    id: string,
+    input: UpdateOrderInput,
+    actor: ActorContext,
+  ): Promise<OrderEntity> {
+    if (input.items.length === 0) throw new OrderEmptyError();
+    const now = this.ctx.now();
+    const nowIso = now.toISOString();
+
+    return this.ctx.db().transaction((tx) => {
+      const row = tx.select().from(orders).where(eq(orders.id, id)).get();
+      if (!row) throw new OrderNotFoundError();
+      const current = OrderRowMapper.toDomain(row, []);
+      const visit = current.visitId
+        ? tx
+            .select({ status: visits.status })
+            .from(visits)
+            .where(eq(visits.id, current.visitId))
+            .get()
+        : undefined;
+      const receivable = tx
+        .select({ paidAmount: receivables.paidAmount, external: receivables.externalPaidAmount })
+        .from(receivables)
+        .where(eq(receivables.id, id))
+        .get();
+      const collected = (receivable?.paidAmount ?? 0) + (receivable?.external ?? 0) > 0;
+      if (
+        current.sellerId !== actor.userId ||
+        !current.canBeEdited(visit?.status === 'IN_PROGRESS', collected)
+      ) {
+        throw new OrderNotEditableError();
+      }
+      const customerRow = tx
+        .select()
+        .from(customers)
+        .where(eq(customers.id, current.customerId))
+        .get();
+      if (!customerRow) throw new CustomerNotFoundError();
+      const customer = CustomerRowMapper.toDomain(customerRow);
+
+      const { lines, totals } = this.priceLines(tx, id, input.items, now);
+      const { deliveryDate, planType, installmentsCount, firstDueDate } = this.planOf(
+        tx,
+        input,
+        customer.zoneId,
+        now,
+      );
+
+      tx.delete(orderItems).where(eq(orderItems.orderId, id)).run();
+      tx.insert(orderItems).values(lines).run();
+      tx.update(orders)
+        .set({
+          ...totals,
+          estimatedDeliveryDate: deliveryDate.toISOString(),
+          paymentPlanType: planType,
+          installmentsCount,
+          firstDueDate: firstDueDate.toISOString(),
+          notes: input.notes ?? null,
+          syncStatus: 'PENDING',
+          updatedAt: nowIso,
+        })
+        .where(eq(orders.id, id))
+        .run();
+
+      // Nothing was collected: the installments are rebuilt from the new total and plan.
+      if (receivable) {
+        tx.update(receivables)
+          .set({ total: totals.total, planType, syncStatus: 'PENDING', updatedAt: nowIso })
+          .where(eq(receivables.id, id))
+          .run();
+        tx.delete(receivableInstallments).where(eq(receivableInstallments.receivableId, id)).run();
+        tx.insert(receivableInstallments)
+          .values(
+            buildSchedule(totals.total, planType, installmentsCount, firstDueDate).map(
+              (installment) => ({
+                id: this.ctx.newId(),
+                receivableId: id,
+                number: installment.number,
+                dueDate: installment.dueDate,
+                amount: installment.amount,
+                status: 'PENDING',
+              }),
+            ),
+          )
+          .run();
+      }
+
+      // After the ORDER / CREATE in the outbox: the server replays them in order (ADR 0048).
+      const payload: UpdateOrderRequestDto = {
+        items: lines.map((line) => ({
+          productId: line.productId,
+          quantity: line.quantity,
+          expectedUnitPrice: line.unitPrice,
+        })),
+        estimatedDeliveryDate: toZonedIsoString(deliveryDate),
+        notes: input.notes,
+        paymentPlan: {
+          type: planType,
+          ...(planType === 'WEEKLY' && { installments: installmentsCount }),
+        },
+      };
+      enqueueOperation(
+        tx,
+        {
+          idempotencyKey: buildIdempotencyKey('ORDER', 'UPDATE', id, this.ctx.newId()),
+          entityType: 'ORDER',
+          entityId: id,
+          action: 'UPDATE',
+          payload: compactPayload(payload),
+          clientTimestamp: toZonedIsoString(now),
+        },
+        nowIso,
+      );
+
+      const saved = tx.select().from(orders).where(eq(orders.id, id)).get();
+      if (!saved) throw new OrderNotFoundError();
+      return OrderRowMapper.toDomain(saved, lines);
+    });
+  }
+
+  /** Lines priced with the same promotion engine as the API: the estimate matches the order. */
+  private priceLines(
+    tx: DbExecutor,
+    orderId: string,
+    inputs: readonly CreateOrderLineInput[],
+    now: Date,
+  ) {
+    const nowIso = now.toISOString();
+    const items = inputs.map((item) => {
+      const product = tx.select().from(products).where(eq(products.id, item.productId)).get();
+      if (!product || !product.isActive) throw new OrderProductUnavailableError(item.productId);
+      return { product, quantity: item.quantity };
+    });
+    const activePromotions = tx
+      .select()
+      .from(promotions)
+      .where(and(lte(promotions.startsAt, nowIso), gte(promotions.endsAt, nowIso)))
+      .all()
+      .map(CatalogRowMapper.toPromotion);
+    const priced = priceOrder(items, activePromotions, now);
+    const lines = priced.lines.map((line, index) => {
+      const { product } = items[index];
+      return {
+        id: this.ctx.newId(),
+        orderId,
+        productId: product.id,
+        productCode: product.code,
+        productName: product.name,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        discount: line.discount,
+        totalPrice: line.totalPrice,
+        taxRate: line.taxRate,
+        taxAmount: line.taxAmount,
+        promotionName: line.promotion?.name ?? null,
+      } satisfies OrderItemRow;
+    });
+    return { lines, totals: priced.totals };
+  }
+
+  /** Delivery and plan; collected from the week after the delivery (API ADR 0046). */
+  private planOf(
+    tx: DbExecutor,
+    input: Pick<CreateOrderInput, 'estimatedDeliveryDate' | 'paymentPlan'>,
+    zoneId: string | null,
+    now: Date,
+  ) {
+    const deliveryDate = input.estimatedDeliveryDate
+      ? new Date(input.estimatedDeliveryDate)
+      : new Date(now.getTime() + DEFAULT_DELIVERY_DAYS * DAY_MS);
+    const planType: PaymentPlanType = input.paymentPlan?.type ?? 'SINGLE';
+    const installmentsCount = planType === 'WEEKLY' ? (input.paymentPlan?.installments ?? 2) : 1;
+    const firstDueDate = this.firstDueDate(tx, zoneId, deliveryDate);
+    return { deliveryDate, planType, installmentsCount, firstDueDate };
   }
 
   /** Credit rule from the server settings: no new orders while installments are overdue. */

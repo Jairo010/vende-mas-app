@@ -23,6 +23,13 @@ export interface RescheduleVisitSheetProps {
   isSubmitting?: boolean;
 }
 
+/** Its own day, or today for an overdue visit (API ADR 0048). */
+function initialDay(visit: VisitEntity): string {
+  const day = toDateKey(visit.scheduledAt);
+  const today = todayKey();
+  return day < today ? today : day;
+}
+
 /**
  * Moves a scheduled visit to another local date, with or without an agreed time: any day, on the
  * customer's route or not (API ADR 0047).
@@ -34,13 +41,13 @@ export function RescheduleVisitSheet({
   onConfirm,
   isSubmitting = false,
 }: RescheduleVisitSheetProps) {
-  const [date, setDate] = useState<string | null>(() => toDateKey(visit.scheduledAt));
+  const [date, setDate] = useState<string | null>(() => initialDay(visit));
   const [time, setTime] = useState<string | null>(() => timeOf(visit));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setDate(toDateKey(visit.scheduledAt));
+    setDate(initialDay(visit));
     setTime(timeOf(visit));
     setError(null);
   }, [open, visit.scheduledAt, visit.hasScheduledTime]);

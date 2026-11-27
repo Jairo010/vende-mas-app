@@ -27,6 +27,7 @@ import { VisitAlreadyInProgressError } from '@/core/errors/visit.errors';
 import {
   hasValidVisitNotes,
   losesCustomer,
+  type CustomerLoss,
   type VisitFailureReason,
   type VisitOutcome,
 } from '@/core/types/visit.types';
@@ -52,6 +53,7 @@ import {
   type VisitWorkErrors,
 } from '@/presentation/features/visits/visit-work-panel';
 import { useNow } from '@/shared/hooks/use-now';
+import { formatDate, toDateKey, todayKey } from '@/shared/utils/date';
 import { followUpNeed, suggestNextVisitType } from '@/core/value-objects/next-visit';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
 import { es } from '@/shared/i18n/es';
@@ -140,6 +142,10 @@ export default function VisitScreen() {
   }
 
   const isMine = visit.isAssignedTo(user?.id);
+  // Started on its own day only; an older one is overdue and is rescheduled first (ADR 0048).
+  const today = todayKey(now);
+  const startsToday = visit.canStartOn(today, toDateKey);
+  const overdue = visit.isOverdueOn(today, toDateKey);
   const canManage = isMine || isAdmin || isSupervisor;
   const customerIsActive = (customer?.status ?? visit.customer?.status) === 'ACTIVE';
   const currentStorePhotoUrl =
@@ -172,6 +178,9 @@ export default function VisitScreen() {
       pathname: '/(app)/order/new',
       params: { visitId: visit.id, customerId: visit.customerId },
     });
+
+  const openSale = (order: { id: string }) =>
+    router.push({ pathname: '/(app)/order/[id]', params: { id: order.id } });
 
   const collect = (receivable?: { id: string }) =>
     router.push({
@@ -228,7 +237,7 @@ export default function VisitScreen() {
     await complete();
   };
 
-  const complete = async () => {
+  const complete = async (loss?: CustomerLoss) => {
     if (!draft.outcome) return;
     const lost = losesCustomer(draft.failureReason);
     try {
@@ -237,6 +246,7 @@ export default function VisitScreen() {
         notes: draft.notes.trim(),
         failureReason: draft.failureReason ?? undefined,
         photoLocalUri: draft.photoUri ?? undefined,
+        lost: lost ? loss : undefined,
       });
       clearDraft(visit.id);
       setShowErrors(false);
@@ -318,6 +328,18 @@ export default function VisitScreen() {
 
   const footer = (() => {
     if (!isMine) return null;
+    if (visit.canStart() && !startsToday) {
+      return overdue ? (
+        <Button
+          testID="visit-reschedule-overdue"
+          size="lg"
+          leftIcon={<CalendarClock size={18} color={colors.primaryForeground} />}
+          onPress={() => setOpenSheet('reschedule')}
+        >
+          {es.visits.day.rescheduleOverdue}
+        </Button>
+      ) : null;
+    }
     if (visit.canStart()) {
       return (
         <Button
@@ -381,6 +403,18 @@ export default function VisitScreen() {
             <AlertBanner variant="info" message={es.visits.readOnly} />
           ) : null}
 
+          {visit.canStart() && !startsToday ? (
+            <AlertBanner
+              variant={overdue ? 'warning' : 'info'}
+              title={overdue ? es.visits.day.overdueBadge : undefined}
+              message={
+                overdue
+                  ? es.visits.day.overdue(formatDate(visit.scheduledAt))
+                  : es.visits.day.notYet(formatDate(visit.scheduledAt))
+              }
+            />
+          ) : null}
+
           {visit.status === 'SCHEDULED' && visit.notes ? (
             <Card className="p-4">
               <Text className="mb-1 text-sm text-muted-foreground">{es.visits.fields.notes}</Text>
@@ -422,6 +456,7 @@ export default function VisitScreen() {
               onTakePhoto={() => void takePhoto()}
               onCompleteBilling={openBilling}
               onTakeOrder={openOrder}
+              onOpenOrder={openSale}
               onCollect={collect}
               onOpenPayment={openPayment}
             />
@@ -453,7 +488,7 @@ export default function VisitScreen() {
           ) : null}
 
           {visit.status === 'COMPLETED' && orders.length > 0 ? (
-            <VisitOrdersCard orders={orders} />
+            <VisitOrdersCard orders={orders} onOpenOrder={openSale} />
           ) : null}
 
           {visit.status === 'CANCELLED' ? (
@@ -555,7 +590,7 @@ export default function VisitScreen() {
         open={openSheet === 'lose'}
         isProspect={!customerIsActive}
         onClose={() => setOpenSheet(null)}
-        onConfirm={complete}
+        onConfirm={(loss) => complete(loss)}
         isSubmitting={isCheckingOut}
       />
       <CancelVisitSheet

@@ -32,6 +32,9 @@ export interface CreateOrderInput {
   paymentPlan?: PaymentPlanInput;
 }
 
+/** A sale corrected during its visit: same lines, delivery, plan and notes (API ADR 0048). */
+export type UpdateOrderInput = Omit<CreateOrderInput, 'customerId' | 'visitId'>;
+
 export interface PriceAdjustment {
   productId: string;
   /** Price the app displayed. */

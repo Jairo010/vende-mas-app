@@ -85,6 +85,8 @@ export interface CompleteVisitRequestDto {
   notes: string;
   failureReason?: string;
   photoUrl?: string;
+  /** With the NOT_INTERESTED reason (API ADR 0048). */
+  lost?: { reason: string; detail: string };
 }
 
 /** `PATCH /visits/:id/reschedule` (sync: VISIT RESCHEDULE). */

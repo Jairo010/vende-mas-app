@@ -12,10 +12,17 @@ export interface VisitOrdersCardProps {
   /** Omit to hide the "Armar venta" button (closed visits). */
   onTakeOrder?: () => void;
   description?: string;
+  /** Opens a sale of the visit (to see it, or edit it while the visit is in progress). */
+  onOpenOrder?: (order: OrderEntity) => void;
 }
 
 /** Orders taken in this visit, and the entry point to take a new one. */
-export function VisitOrdersCard({ orders, onTakeOrder, description }: VisitOrdersCardProps) {
+export function VisitOrdersCard({
+  orders,
+  onTakeOrder,
+  description,
+  onOpenOrder,
+}: VisitOrdersCardProps) {
   const colors = useThemeColors();
 
   return (
@@ -33,7 +40,10 @@ export function VisitOrdersCard({ orders, onTakeOrder, description }: VisitOrder
 
       {orders.map((order) => (
         <View key={order.id} className="border-t border-border">
-          <OrderListItem order={order} />
+          <OrderListItem
+            order={order}
+            onPress={onOpenOrder ? () => onOpenOrder(order) : undefined}
+          />
         </View>
       ))}
 

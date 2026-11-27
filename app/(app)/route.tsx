@@ -19,7 +19,7 @@ import { RouteStopRow } from '@/presentation/features/route/route-stop-row';
 import { RouteSummaryCard } from '@/presentation/features/route/route-summary-card';
 import { ENV } from '@/shared/config/env.config';
 import { es } from '@/shared/i18n/es';
-import { formatDayLabel, todayKey } from '@/shared/utils/date';
+import { formatDayLabel, toDateKey, todayKey } from '@/shared/utils/date';
 import { googleMapsDirectionsUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
 
@@ -50,7 +50,7 @@ export default function RouteScreen() {
   const next = items[0]?.visit;
   const canStartNext =
     next !== undefined &&
-    next.canStart() &&
+    next.canStartOn(todayKey(), toDateKey) &&
     next.isAssignedTo(user?.id) &&
     (!inProgress || inProgress.id === next.id);
 

@@ -4,6 +4,7 @@ import {
   VisitInvalidFailureReasonError,
   VisitInvalidTransitionError,
   VisitNotesRequiredError,
+  VisitNotForTodayError,
   VisitOutcomeNotAllowedError,
 } from '../errors/visit.errors';
 import {
@@ -150,6 +151,19 @@ export class VisitEntity {
     return this.status === 'SCHEDULED';
   }
 
+  /**
+   * Started on its own day only (API ADR 0048). `today` and `dayOf` speak the business calendar
+   * (`todayKey` / `toDateKey`).
+   */
+  public canStartOn(today: string, dayOf: (instant: string) => string): boolean {
+    return this.canStart() && dayOf(this.scheduledAt) === today;
+  }
+
+  /** Still pending on a day already gone: it must be rescheduled to be done (API ADR 0048). */
+  public isOverdueOn(today: string, dayOf: (instant: string) => string): boolean {
+    return this.status === 'SCHEDULED' && dayOf(this.scheduledAt) < today;
+  }
+
   public canComplete(): boolean {
     return this.status === 'IN_PROGRESS';
   }
@@ -193,6 +207,12 @@ export class VisitEntity {
 
   public assertCanStart(): void {
     if (!this.canStart()) throw new VisitInvalidTransitionError(this.status, 'IN_PROGRESS');
+  }
+
+  public assertCanStartOn(today: string, dayOf: (instant: string) => string): void {
+    this.assertCanStart();
+    const day = dayOf(this.scheduledAt);
+    if (day !== today) throw new VisitNotForTodayError(day);
   }
 
   /** `customerIsActive` enables the "sale needs billing data" rule (omit to skip it). */

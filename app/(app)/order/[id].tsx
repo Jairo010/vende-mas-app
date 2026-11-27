@@ -1,10 +1,12 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MessageCircle, PackageX } from 'lucide-react-native';
+import { MessageCircle, PackageX, Pencil } from 'lucide-react-native';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useOrder } from '@/application/hooks/orders/use-order';
 import { useReceivable } from '@/application/hooks/collections/use-receivable';
+import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
+import { useVisit } from '@/application/hooks/visits/use-visit';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
@@ -43,6 +45,8 @@ export default function OrderDetailScreen() {
   const { customer } = useCustomer(order?.customerId);
   // The order's account receivable shares its id.
   const { receivable } = useReceivable(order?.id);
+  const { visit } = useVisit(order?.visitId ?? undefined);
+  const { user } = useAuthSession();
 
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/orders');
@@ -65,6 +69,23 @@ export default function OrderDetailScreen() {
       </View>
     );
   }
+
+  // Correctable while its visit is in progress and nothing was collected (API ADR 0048).
+  const editable =
+    order.sellerId === user?.id &&
+    order.canBeEdited(
+      visit?.status === 'IN_PROGRESS',
+      receivable ? receivable.paidAmount + receivable.externalPaidAmount > 0 : false,
+    );
+  const openEdit = () =>
+    router.push({
+      pathname: '/(app)/order/new',
+      params: {
+        orderId: order.id,
+        customerId: order.customerId,
+        ...(order.visitId && { visitId: order.visitId }),
+      },
+    });
 
   const syncBadge = orderSyncBadge(order);
   const invoiceBadge = orderInvoiceBadge(order);
@@ -203,12 +224,24 @@ export default function OrderDetailScreen() {
           ) : null}
         </Card>
 
+        {editable ? <AlertBanner variant="info" message={es.orders.edit.hint} /> : null}
+
         {order.isPendingSync() && order.syncStatus !== 'REJECTED' ? (
           <AlertBanner variant="info" message={es.orders.review.estimate} />
         ) : null}
       </ScrollView>
 
       <StickyFooter>
+        {editable ? (
+          <Button
+            testID="order-edit"
+            className="mb-2"
+            leftIcon={<Pencil size={18} color={colors.primaryForeground} />}
+            onPress={openEdit}
+          >
+            {es.orders.edit.action}
+          </Button>
+        ) : null}
         <Button
           testID="order-share-whatsapp"
           variant="secondary"

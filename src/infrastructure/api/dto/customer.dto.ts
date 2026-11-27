@@ -21,6 +21,8 @@ export interface CustomerResponseDto {
   zoneId?: string | null;
   /** Billing data in, zone missing (ADR 0046). Absent on older servers. */
   awaitingRoute?: boolean;
+  /** Set when it said it is not interested (ADR 0038). Absent on older servers. */
+  lostAt?: string | null;
   createdById: string | null;
   externalId: string | null;
   billingSyncStatus: string;

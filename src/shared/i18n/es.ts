@@ -319,11 +319,31 @@ export const es = {
         }», sale de tu ruta y tu administrador lo verá en el CRM.`,
       confirm: 'Sí, finalizar sin agendar',
       keep: 'Volver',
+      reasonTitle: '¿Por qué ya no compra?',
+      reasons: {
+        PRICE: 'Precio',
+        COMPETITION: 'Le compra a la competencia',
+        BUSINESS_CLOSED: 'Cerró el negocio',
+        BAD_SERVICE: 'Mala atención o entrega',
+        NO_NEED: 'Ya no lo necesita',
+        OTHER: 'Otro motivo',
+      },
+      reasonRequired: 'Elige el motivo',
+      detailPlaceholder: 'Cuenta qué te dijo el cliente (obligatorio)',
+      detailRequired: 'Escribe el detalle (mínimo 5 caracteres)',
+      owesNote: 'Si todavía debe, sus cobros siguen agendados.',
     },
     reschedule: {
       title: 'Reprogramar visita',
       confirm: 'Reprogramar',
       chooseDay: 'Elige el día',
+    },
+    day: {
+      overdueBadge: 'Vencida',
+      overdue: (day: string) =>
+        `Esta visita era del ${day} y no se hizo. Reagéndala para hoy u otro día para hacerla.`,
+      notYet: (day: string) => `Esta visita es del ${day}: podrás iniciarla ese día.`,
+      rescheduleOverdue: 'Reagendar visita',
     },
     postpone: {
       title: 'Volver más tarde',
@@ -638,6 +658,13 @@ export const es = {
       backToCatalog: 'Seguir agregando',
     },
     created: 'Venta guardada',
+    edit: {
+      title: 'Editar venta',
+      action: 'Editar venta',
+      confirm: 'Guardar cambios',
+      saved: 'Venta actualizada',
+      hint: 'Puedes corregir esta venta mientras la visita siga en curso. Se envía al cliente al terminar la visita.',
+    },
     paymentPlan: {
       title: 'Forma de pago',
       installments: 'Número de cuotas',

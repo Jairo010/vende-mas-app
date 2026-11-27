@@ -107,9 +107,8 @@ export default function AgendaScreen() {
     router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } });
 
   const canStartFromAgenda = (visit: VisitEntity) =>
-    visit.canStart() &&
+    visit.canStartOn(today, toDateKey) &&
     visit.isAssignedTo(user?.id) &&
-    toDateKey(visit.scheduledAt) <= today &&
     (!inProgress || inProgress.id === visit.id);
 
   const startVisit = async (visit: VisitEntity) => {

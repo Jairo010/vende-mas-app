@@ -24,6 +24,11 @@ export function orderDraftKey(customerId: string, visitId?: string | null): stri
   return visitId ? `visit:${visitId}` : `customer:${customerId}`;
 }
 
+/** The draft of a sale being corrected during its visit (API ADR 0048). */
+export function orderEditKey(orderId: string): string {
+  return `order:${orderId}`;
+}
+
 interface OrderDraftState {
   drafts: Record<string, OrderDraft>;
   /**
@@ -42,6 +47,8 @@ interface OrderDraftState {
     key: string,
     patch: Partial<Pick<OrderDraft, 'notes' | 'deliveryDate' | 'paymentPlan'>>,
   ) => void;
+  /** Starts the draft of a sale being edited from the sale itself; keeps one already there. */
+  seedDraft: (key: string, draft: OrderDraft) => void;
   clearDraft: (key: string) => void;
   clearAll: () => void;
 }
@@ -78,6 +85,8 @@ export const useOrderDraftStore = create<OrderDraftState>()(
           if (!draft) return state;
           return { drafts: { ...state.drafts, [key]: { ...draft, ...patch } } };
         }),
+      seedDraft: (key, draft) =>
+        set((state) => (state.drafts[key] ? state : { drafts: { ...state.drafts, [key]: draft } })),
       clearDraft: (key) =>
         set((state) => {
           if (!(key in state.drafts) && !(key in state.vehicles)) return state;

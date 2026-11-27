@@ -68,6 +68,8 @@ export class SqliteCustomerRepository implements ICustomerRepositoryPort {
     if (filter.status) conditions.push(eq(customers.status, filter.status));
     // Not a customer of the phone until the CRM gives it a route (API ADR 0046).
     conditions.push(eq(customers.awaitingRoute, false));
+    // Not interested any more: no new visits or sales (API ADR 0048).
+    conditions.push(eq(customers.lost, false));
 
     return this.ctx
       .db()

@@ -73,6 +73,23 @@ describe('followUpNeed (app ADR 0022)', () => {
     ).toBe('NONE');
   });
 
+  it('holds the seller after a cash sale is collected in full, not while money is left', () => {
+    // The visit after a SINGLE sale is its collection (API ADR 0047).
+    expect(followUpNeed(facts({ outcome: 'COLLECTED', owes: false }))).toBe('ASK');
+    expect(followUpNeed(facts({ outcome: 'PARTIALLY_COLLECTED', owes: true }))).not.toBe('ASK');
+    expect(followUpNeed(facts({ outcome: 'NOT_COLLECTED', owes: true }))).not.toBe('ASK');
+  });
+
+  it('does not ask when one sale is paid but another one is still owed', () => {
+    expect(
+      followUpNeed(facts({ outcome: 'COLLECTED', owes: true, otherPendingCollections: 1 })),
+    ).toBe('NONE');
+  });
+
+  it('lets a customer leave from a collection visit too (API ADR 0048)', () => {
+    expect(followUpNeed(facts({ outcome: 'NOT_COLLECTED', owes: true, lost: true }))).toBe('NONE');
+  });
+
   it('opens an order visit after a collection paid in full', () => {
     expect(suggestNextVisitType('COLLECTION')).toBe('ORDER');
     expect(suggestNextVisitType('OPPORTUNITY')).toBe('OPPORTUNITY');

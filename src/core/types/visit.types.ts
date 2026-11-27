@@ -59,7 +59,8 @@ export const FAILURE_REASONS_BY_OUTCOME: Readonly<
 > = {
   NOT_INTERESTED: [...ATTENTION_REASONS, ...SALES_REASONS, 'OTHER'],
   NO_ORDER: [...ATTENTION_REASONS, ...SALES_REASONS, 'OTHER'],
-  NOT_COLLECTED: [...ATTENTION_REASONS, ...COLLECTION_REASONS, 'OTHER'],
+  // In any visit the customer can say they want nothing more (API ADR 0048).
+  NOT_COLLECTED: [...ATTENTION_REASONS, ...COLLECTION_REASONS, 'NOT_INTERESTED', 'OTHER'],
 };
 
 export const CANCELLATION_FAILURE_REASONS: readonly VisitFailureReason[] = [
@@ -74,6 +75,33 @@ export const CANCELLATION_FAILURE_REASONS: readonly VisitFailureReason[] = [
  */
 export function losesCustomer(reason: VisitFailureReason | null | undefined): boolean {
   return reason === 'NOT_INTERESTED';
+}
+
+/** Why a customer stops buying: a fixed list plus a detail (API ADR 0048). */
+export const CUSTOMER_LOST_REASONS = [
+  'PRICE',
+  'COMPETITION',
+  'BUSINESS_CLOSED',
+  'BAD_SERVICE',
+  'NO_NEED',
+  'OTHER',
+] as const;
+export type CustomerLostReason = (typeof CUSTOMER_LOST_REASONS)[number];
+
+/** Fewest characters (without surrounding spaces) of the detail. */
+export const MIN_LOST_DETAIL_LENGTH = 5;
+
+export interface CustomerLoss {
+  reason: CustomerLostReason;
+  detail: string;
+}
+
+export function isValidLoss(loss: CustomerLoss | null | undefined): loss is CustomerLoss {
+  return (
+    Boolean(loss) &&
+    CUSTOMER_LOST_REASONS.includes(loss!.reason) &&
+    loss!.detail.trim().length >= MIN_LOST_DETAIL_LENGTH
+  );
 }
 
 /** Fewest characters (without surrounding spaces) that count as notes when closing a visit. */
@@ -132,6 +160,8 @@ export interface CompleteVisitInput {
   failureReason?: VisitFailureReason;
   /** Photo taken on the device (store front); uploaded before the push. */
   photoLocalUri?: string;
+  /** Required with the NOT_INTERESTED reason: the customer is deactivated (API ADR 0048). */
+  lost?: CustomerLoss;
 }
 
 export interface RescheduleVisitInput {

@@ -42,6 +42,8 @@ export interface VisitWorkPanelProps {
   onTakePhoto: () => void;
   onCompleteBilling: () => void;
   onTakeOrder: () => void;
+  /** Opens a sale taken in this visit (it can still be edited, API ADR 0048). */
+  onOpenOrder?: (order: OrderEntity) => void;
   /** Collection visits: register a payment (optionally for one document). */
   onCollect: (receivable?: ReceivableEntity) => void;
   onOpenPayment: (payment: PaymentEntity) => void;
@@ -63,6 +65,7 @@ export function VisitWorkPanel({
   onTakePhoto,
   onCompleteBilling,
   onTakeOrder,
+  onOpenOrder,
   onCollect,
   onOpenPayment,
 }: VisitWorkPanelProps) {
@@ -100,6 +103,7 @@ export function VisitWorkPanel({
         <VisitOrdersCard
           orders={orders}
           onTakeOrder={onTakeOrder}
+          onOpenOrder={onOpenOrder}
           description={
             visit.type === 'COLLECTION'
               ? es.visits.order.collectionDescription
@@ -150,6 +154,7 @@ export function VisitWorkPanel({
         <VisitOrdersCard
           orders={orders}
           onTakeOrder={onTakeOrder}
+          onOpenOrder={onOpenOrder}
           description={es.visits.sale.readyDescription}
         />
       ) : null}

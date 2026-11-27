@@ -40,6 +40,8 @@ export const customers = sqliteTable(
      * the CRM gives it a route. Its sales stay visible.
      */
     awaitingRoute: integer('awaiting_route', { mode: 'boolean' }).notNull().default(false),
+    /** Said it is not interested any more (API ADR 0038 / 0048): out of the phone's lists. */
+    lost: integer('lost', { mode: 'boolean' }).notNull().default(false),
     createdById: text('created_by_id'),
     externalId: text('external_id'),
     billingSyncStatus: text('billing_sync_status').notNull().default('NOT_REQUIRED'),

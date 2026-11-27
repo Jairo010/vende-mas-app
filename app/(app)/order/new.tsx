@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FileText, ShoppingCart } from 'lucide-react-native';
@@ -6,6 +6,8 @@ import { useActivePromotions } from '@/application/hooks/catalog/use-active-prom
 import { useCartProducts } from '@/application/hooks/catalog/use-cart-products';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useCreateOrder } from '@/application/hooks/orders/use-create-order';
+import { useOrder } from '@/application/hooks/orders/use-order';
+import { useUpdateOrder } from '@/application/hooks/orders/use-update-order';
 import { useVisit } from '@/application/hooks/visits/use-visit';
 import { useRouteDays } from '@/application/hooks/route/use-route-days';
 import { routeWeekdaysOf } from '@/application/route/route-days';
@@ -31,9 +33,14 @@ import { CustomerBalanceCard } from '@/presentation/features/collections/custome
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { es } from '@/shared/i18n/es';
-import { toZonedIsoString, zonedInstant, type DateKey } from '@/shared/utils/date';
+import { toDateKey, toZonedIsoString, zonedInstant, type DateKey } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
-import { orderDraftKey, useOrderDraftStore, type OrderDraft } from '@/stores/order-draft.store';
+import {
+  orderDraftKey,
+  orderEditKey,
+  useOrderDraftStore,
+  type OrderDraft,
+} from '@/stores/order-draft.store';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
 
@@ -42,6 +49,8 @@ type Step = 'customer' | 'catalog' | 'review';
 type NewOrderParams = {
   customerId?: string;
   visitId?: string;
+  /** Corrects this sale during its visit instead of taking a new one (API ADR 0048). */
+  orderId?: string;
 };
 
 /** Space the sticky cart footer takes over the catalog list. */
@@ -49,7 +58,8 @@ const FOOTER_INSET = 120;
 
 /**
  * Takes an order offline: (customer) → catalog with steppers → review → confirm. The cart
- * is a persisted draft; prices and promotions are estimated with the server's rules.
+ * is a persisted draft; prices and promotions are estimated with the server's rules. With
+ * `orderId` it corrects that sale while its visit is in progress (API ADR 0048).
  */
 export default function NewOrderScreen() {
   const router = useRouter();
@@ -63,13 +73,37 @@ export default function NewOrderScreen() {
   const { customer } = useCustomer(customerId ?? undefined);
   const { visit } = useVisit(visitId ?? undefined);
   const { promotions } = useActivePromotions();
-  const { createOrder, isPending } = useCreateOrder();
+  const { createOrder, isPending: isCreating } = useCreateOrder();
+  const { updateOrder, isPending: isUpdating } = useUpdateOrder();
+  const isPending = isCreating || isUpdating;
+  const editingId = params.orderId ?? null;
+  const { order: editing } = useOrder(editingId ?? undefined);
 
-  const key = customerId ? orderDraftKey(customerId, visitId) : null;
+  const key = editingId
+    ? orderEditKey(editingId)
+    : customerId
+      ? orderDraftKey(customerId, visitId)
+      : null;
   const draft = useOrderDraftStore((state) => (key ? state.drafts[key] : undefined));
   const setQuantity = useOrderDraftStore((state) => state.setQuantity);
   const updateDraft = useOrderDraftStore((state) => state.updateDraft);
   const clearDraft = useOrderDraftStore((state) => state.clearDraft);
+  const seedDraft = useOrderDraftStore((state) => state.seedDraft);
+  // The sale being edited starts as it was saved.
+  useEffect(() => {
+    if (!editing || !key) return;
+    seedDraft(key, {
+      customerId: editing.customerId,
+      visitId: editing.visitId,
+      quantities: Object.fromEntries(editing.items.map((item) => [item.productId, item.quantity])),
+      notes: editing.notes ?? '',
+      deliveryDate: editing.estimatedDeliveryDate ? toDateKey(editing.estimatedDeliveryDate) : null,
+      paymentPlan: {
+        type: editing.paymentPlan.type,
+        installments: editing.paymentPlan.installments,
+      },
+    });
+  }, [editing, key, seedDraft]);
   const updateVisitDraft = useVisitDraftStore((state) => state.updateDraft);
   const quantities = useMemo(() => draft?.quantities ?? {}, [draft]);
   // Catalog filters live here so they survive going to the review and back.
@@ -109,8 +143,9 @@ export default function NewOrderScreen() {
   const itemCount = priced.lines.reduce((sum, line) => sum + line.quantity, 0);
   const { settings } = useCollectionsSettings();
   const { balance } = useCustomerBalance(customerId ?? undefined);
-  // Credit rule (server setting): no new orders while installments are overdue.
-  const blockedByOverdue = settings.blockOrdersWhenOverdue && balance.overdue > 0;
+  // Credit rule (server setting): no new orders while installments are overdue. An edit is
+  // the same sale, not a new one.
+  const blockedByOverdue = !editingId && settings.blockOrdersWhenOverdue && balance.overdue > 0;
   const canTakeOrders = (customer?.canTakeOrders() ?? false) && !blockedByOverdue;
   const paymentPlan = draft?.paymentPlan ?? defaultPaymentPlan();
   // Collected from the week after the delivery, on the customer's route day (API ADR 0046).
@@ -143,6 +178,23 @@ export default function NewOrderScreen() {
       notify.warning(es.orders.review.deliveryRequired);
       return;
     }
+    const input = {
+      items: priced.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      estimatedDeliveryDate: toZonedIsoString(zonedInstant(draft.deliveryDate, '12:00')),
+      notes: draft?.notes.trim() || undefined,
+      paymentPlan: toPaymentPlanInput(paymentPlan),
+    };
+    if (editingId) {
+      try {
+        await updateOrder({ id: editingId, input });
+        clearDraft(key);
+        notify.success(es.orders.edit.saved, es.visits.toasts.queued);
+        router.back();
+      } catch (error) {
+        notify.error(error);
+      }
+      return;
+    }
     try {
       const order = await createOrder({
         customerId,
@@ -168,7 +220,13 @@ export default function NewOrderScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader
-        title={step === 'review' ? es.orders.review.title : es.orders.newTitle}
+        title={
+          step === 'review'
+            ? es.orders.review.title
+            : editingId
+              ? es.orders.edit.title
+              : es.orders.newTitle
+        }
         subtitle={customer?.tradeName}
         onBack={back}
       />
@@ -305,7 +363,7 @@ export default function NewOrderScreen() {
                 disabled={priced.lines.length === 0 || unavailable.length > 0}
                 onPress={() => void confirm()}
               >
-                {es.orders.review.confirm}
+                {editingId ? es.orders.edit.confirm : es.orders.review.confirm}
               </Button>
             </View>
           </StickyFooter>

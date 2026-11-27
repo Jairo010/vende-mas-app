@@ -55,6 +55,14 @@ export interface PriceAdjustmentDto {
 }
 
 /** `POST /sales/orders` (sync: ORDER CREATE). */
+/** `PUT /sales/orders/:id` and the ORDER / UPDATE sync payload (API ADR 0048). */
+export interface UpdateOrderRequestDto {
+  items: { productId: string; quantity: number; expectedUnitPrice?: number }[];
+  estimatedDeliveryDate: string;
+  notes?: string;
+  paymentPlan?: { type: string; installments?: number };
+}
+
 export interface CreateOrderRequestDto {
   id: string;
   customerId: string;

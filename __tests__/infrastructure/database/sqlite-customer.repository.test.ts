@@ -139,4 +139,15 @@ describe('SqliteCustomerRepository', () => {
     expect(operation.payload).toEqual({ phone: '0992222222', contactName: null });
     expect(operation.idempotencyKey).toMatch(/^customer-update-c1-/);
   });
+
+  it('saves the store location from the phone and queues only the point (API ADR 0049)', async () => {
+    insertCustomer(db, { id: 'c1', latitude: null, longitude: null });
+
+    const located = await repository.update('c1', { latitude: -0.2803, longitude: -78.5446 });
+
+    expect(located.hasLocation()).toBe(true);
+    const [operation] = db.select().from(outbox).all();
+    expect(operation).toMatchObject({ entityType: 'CUSTOMER', action: 'UPDATE' });
+    expect(operation.payload).toEqual({ latitude: -0.2803, longitude: -78.5446 });
+  });
 });

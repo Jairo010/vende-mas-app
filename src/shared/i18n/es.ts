@@ -430,6 +430,34 @@ export const es = {
   },
   customers: {
     title: 'Clientes',
+    /** The store's location from the phone (API ADR 0049). */
+    location: {
+      title: 'Ubicación del local',
+      registered: 'Registrada. Puedes actualizarla si estás en el local.',
+      missing: 'Aún no tiene ubicación. Párate en el local y regístrala.',
+      openMap: 'Ver en el mapa',
+      register: 'Registrar ubicación aquí',
+      update: 'Actualizar con mi ubicación',
+      confirmTitle: '¿Guardar esta ubicación?',
+      confirmDescription: 'Se guarda el punto donde estás ahora como la ubicación del local.',
+      replaceTitle: '¿Reemplazar la ubicación actual?',
+      replaceDescription:
+        'El local ya tiene una ubicación. Se cambiará por el punto donde estás ahora y quedará registrado que lo hiciste tú.',
+      confirm: 'Guardar ubicación',
+      replaceConfirm: 'Sí, reemplazar',
+      retry: 'Volver a leer el GPS',
+      accuracy: (meters: number) => `Precisión del GPS: ±${meters} m`,
+      imprecise:
+        'La señal es poco precisa: el punto puede caer fuera del local. Sal al frente del local o vuelve a leer el GPS.',
+      saved: 'Ubicación guardada',
+      replaced: 'Ubicación actualizada',
+      failures: {
+        PERMISSION_DENIED: 'Sin permiso de ubicación: actívalo en los ajustes del teléfono.',
+        SERVICES_DISABLED: 'El GPS está apagado: enciéndelo para registrar la ubicación.',
+        TIMEOUT: 'No hubo señal GPS a tiempo. Intenta de nuevo al aire libre.',
+        UNAVAILABLE: 'La ubicación no está disponible ahora. Intenta de nuevo.',
+      },
+    },
     searchPlaceholder: 'Buscar por nombre o RUC/cédula...',
     statuses: {
       PROSPECT: 'Prospecto',

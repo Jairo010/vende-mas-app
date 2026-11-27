@@ -7,7 +7,6 @@ import {
   CalendarPlus,
   CloudUpload,
   FileText,
-  Navigation,
   Phone,
   ShoppingCart,
   UserX,
@@ -27,6 +26,7 @@ import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { CollectionPanel } from '@/presentation/features/collections/collection-panel';
 import { CustomerHistory } from '@/presentation/features/customers/customer-history';
+import { CustomerLocationCard } from '@/presentation/features/customers/customer-location-card';
 import { es } from '@/shared/i18n/es';
 import { googleMapsPlaceUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
@@ -167,14 +167,6 @@ export default function CustomerDetailScreen() {
               onPress={() => Linking.openURL(`tel:${customer.phone}`).catch(() => {})}
             />
           ) : null}
-          {customer.hasLocation() ? (
-            <QuickAction
-              testID="customer-open-map"
-              label={es.visits.actions.openMap}
-              icon={<Navigation size={16} color={colors.primary} />}
-              onPress={openMap}
-            />
-          ) : null}
         </View>
 
         {customer.isProspect() ? (
@@ -206,6 +198,8 @@ export default function CustomerDetailScreen() {
             }
           />
         ) : null}
+
+        <CustomerLocationCard customer={customer} onOpenMap={openMap} />
 
         <Card className="px-4 py-2">
           <DetailRow label={es.customers.fields.businessName} value={customer.businessName} />

@@ -45,7 +45,7 @@ export default function CustomersScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <ScreenHeader title={es.customers.title} />
+      <ScreenHeader showLogo title={es.customers.title} />
       <OfflineBanner />
 
       <View className="gap-3 px-4 pt-4">

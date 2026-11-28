@@ -38,6 +38,7 @@ export default function OrdersScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader
+        showLogo
         title={es.orders.title}
         rightElement={<SyncStatusPill onPress={() => router.push('/(app)/sync')} />}
       />

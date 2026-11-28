@@ -7,6 +7,7 @@ import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useLogout } from '@/application/hooks/auth/use-logout';
 import { useWorkingBranch } from '@/application/hooks/auth/use-working-branch';
 import { useSyncStatus } from '@/application/hooks/sync/use-sync-status';
+import { QkwiLogo } from '@/presentation/components/common/qkwi-logo';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { Avatar } from '@/presentation/components/ui/avatar';
 import { Badge } from '@/presentation/components/ui/badge';
@@ -115,9 +116,12 @@ export default function MoreScreen() {
           {es.more.logout}
         </Button>
 
-        <Text className="text-center text-xs text-muted-foreground">
-          {es.more.version} {Constants.expoConfig?.version ?? ''}
-        </Text>
+        <View className="items-center gap-2 pt-2">
+          <QkwiLogo testID="more-logo" variant="horizontal" height={28} />
+          <Text className="text-center text-xs text-muted-foreground">
+            {es.more.version} {Constants.expoConfig?.version ?? ''}
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );

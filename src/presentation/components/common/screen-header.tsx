@@ -5,6 +5,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { QkwiLogo } from './qkwi-logo';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -12,6 +13,8 @@ export interface ScreenHeaderProps {
   /** Shows a back button (stack screens). */
   onBack?: () => void;
   rightElement?: ReactNode;
+  /** Shows the Qkwi symbol (no letters) before the title, on the main tab screens. */
+  showLogo?: boolean;
   /** Adds the top safe-area inset (screens without a native header). */
   withSafeArea?: boolean;
   className?: string;
@@ -22,6 +25,7 @@ export function ScreenHeader({
   subtitle,
   onBack,
   rightElement,
+  showLogo = false,
   withSafeArea = true,
   className = '',
 }: ScreenHeaderProps) {
@@ -49,6 +53,12 @@ export function ScreenHeader({
             >
               <ChevronLeft size={22} color={colors.foreground} />
             </Pressable>
+          ) : null}
+
+          {showLogo ? (
+            <View className="mr-3">
+              <QkwiLogo testID="screen-header-logo" variant="symbol" height={30} />
+            </View>
           ) : null}
 
           <View className="flex-1">

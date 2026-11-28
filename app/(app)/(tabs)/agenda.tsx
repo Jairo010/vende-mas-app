@@ -140,6 +140,7 @@ export default function AgendaScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader
+        showLogo
         title={`${greeting(now)}${firstName ? `, ${firstName}` : ''}`}
         subtitle={formatDayLabel(selectedDate)}
         rightElement={

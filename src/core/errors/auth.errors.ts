@@ -38,12 +38,12 @@ export class CompanySuspendedError extends DomainError {
   }
 }
 
-/** Platform staff (no company) manage Vende Más from the web, not from the field app. */
+/** Platform staff (no company) manage the product from the web CRM, not from the field app. */
 export class WebOnlyAccountError extends DomainError {
   public readonly code = 'AUTH_WEB_ONLY_ACCOUNT';
 
   constructor(
-    message = 'Esta cuenta es de la plataforma: ingresa desde la web de Vende Más',
+    message = 'Esta cuenta es de la plataforma: ingresa desde el sistema web',
     details?: unknown,
   ) {
     super(message, 403, details);

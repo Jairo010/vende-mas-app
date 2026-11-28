@@ -21,6 +21,7 @@ export const es = {
     optional: 'Opcional',
     change: 'Cambiar',
     continue: 'Continuar',
+    appName: 'Qkwi Ventas',
   },
   errors: {
     unexpected: 'Ocurrió un error inesperado. Por favor, intenta de nuevo.',

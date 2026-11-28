@@ -103,6 +103,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2b3855b4-1f78-4a2b-ae9b-1ddddac72947"
+      }
+    },
+    "owner": "codetegs-team"
   }
 }

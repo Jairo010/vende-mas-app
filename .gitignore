@@ -46,3 +46,6 @@ example
 
 # graphify code graph (local)
 graphify-out/
+
+# EAS submit credentials (Google Play service account key)
+/secrets/

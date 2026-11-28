@@ -14,8 +14,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: config.name ?? 'vende-mas-app',
-    slug: config.slug ?? 'vende-mas-app',
+    name: config.name ?? 'Qkwi Ventas',
+    slug: config.slug ?? 'qkwi-ventas',
     plugins: [
       ...(config.plugins ?? []),
       ['react-native-maps', { androidGoogleMapsApiKey: androidMapsKey || undefined }],

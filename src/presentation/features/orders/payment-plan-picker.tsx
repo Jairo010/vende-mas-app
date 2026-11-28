@@ -7,11 +7,10 @@ import {
   type PaymentPlanType,
 } from '@/core/types/collection.types';
 import { buildSchedule } from '@/core/value-objects/payment-schedule';
-import { DatePickerField } from '@/presentation/components/ui/date-time-picker-field';
 import { SegmentedControl } from '@/presentation/components/ui/segmented-control';
 import { Stepper } from '@/presentation/components/ui/stepper';
 import { es } from '@/shared/i18n/es';
-import { addDays, formatDate, todayKey, zonedInstant, type DateKey } from '@/shared/utils/date';
+import { formatDate, zonedInstant, type DateKey } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 
 const PLAN_OPTIONS = PAYMENT_PLAN_TYPES.map((value) => ({
@@ -22,11 +21,10 @@ const PLAN_OPTIONS = PAYMENT_PLAN_TYPES.map((value) => ({
 /** Local time used for due dates (the business day matters, not the hour). */
 const DUE_TIME = '12:00';
 
+/** How the customer pays: the dates are not chosen, they follow the delivery (API ADR 0046). */
 export interface PaymentPlanValue {
   type: PaymentPlanType;
   installments: number;
-  /** First (or only) due day. */
-  firstDueDate: DateKey;
 }
 
 export interface PaymentPlanPickerProps {
@@ -34,33 +32,39 @@ export interface PaymentPlanPickerProps {
   onChange: (value: PaymentPlanValue) => void;
   /** Order total, to preview each installment. */
   total: number;
+  /** First payment: the customer's route day of the week after the delivery; null without one. */
+  firstDueDate: DateKey | null;
+  /** The customer has no route yet: the dates move once the CRM gives it one. */
+  provisional: boolean;
 }
 
-/** Default plan: a single payment on the delivery day (or in a week). */
-export function defaultPaymentPlan(deliveryDate: DateKey | null): PaymentPlanValue {
-  return { type: 'SINGLE', installments: 1, firstDueDate: deliveryDate ?? addDays(todayKey(), 7) };
+/** Default plan: a single payment. */
+export function defaultPaymentPlan(): PaymentPlanValue {
+  return { type: 'SINGLE', installments: 1 };
 }
 
-/** Converts the picker value into the order input (ISO instant for the first due date). */
+/** Converts the picker value into the order input (the dates come from the delivery). */
 export function toPaymentPlanInput(value: PaymentPlanValue) {
   return {
     type: value.type,
     ...(value.type === 'WEEKLY' && { installments: value.installments }),
-    firstDueDate: zonedInstant(value.firstDueDate, DUE_TIME).toISOString(),
   };
 }
 
-/** Once or weekly, with the installments the customer will pay. */
-export function PaymentPlanPicker({ value, onChange, total }: PaymentPlanPickerProps) {
+/** Once or weekly, with the installments the customer will pay and when. */
+export function PaymentPlanPicker({
+  value,
+  onChange,
+  total,
+  firstDueDate,
+  provisional,
+}: PaymentPlanPickerProps) {
   const schedule = useMemo(
     () =>
-      buildSchedule(
-        total,
-        value.type,
-        value.installments,
-        zonedInstant(value.firstDueDate, DUE_TIME),
-      ),
-    [total, value],
+      firstDueDate
+        ? buildSchedule(total, value.type, value.installments, zonedInstant(firstDueDate, DUE_TIME))
+        : [],
+    [total, value, firstDueDate],
   );
 
   return (
@@ -96,20 +100,15 @@ export function PaymentPlanPicker({ value, onChange, total }: PaymentPlanPickerP
         </View>
       ) : null}
 
-      <DatePickerField
-        testID="order-plan-first-due"
-        label={
-          value.type === 'WEEKLY' ? es.orders.paymentPlan.firstDue : es.orders.paymentPlan.singleDue
-        }
-        value={value.firstDueDate}
-        minDate={todayKey()}
-        onChange={(firstDueDate) => onChange({ ...value, firstDueDate })}
-      />
-
       <View className="gap-1.5 rounded-xl bg-muted p-3">
         <Text className="text-xs font-semibold uppercase text-muted-foreground">
           {es.orders.paymentPlan.schedule}
         </Text>
+        {schedule.length === 0 ? (
+          <Text className="text-sm text-muted-foreground">
+            {es.orders.paymentPlan.needsDelivery}
+          </Text>
+        ) : null}
         {schedule.map((installment) => (
           <View key={installment.number} className="flex-row justify-between">
             <Text className="text-sm text-foreground">
@@ -120,6 +119,11 @@ export function PaymentPlanPicker({ value, onChange, total }: PaymentPlanPickerP
             </Text>
           </View>
         ))}
+        {schedule.length > 0 ? (
+          <Text className="mt-1 text-xs text-muted-foreground">
+            {provisional ? es.orders.paymentPlan.provisional : es.orders.paymentPlan.automatic}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

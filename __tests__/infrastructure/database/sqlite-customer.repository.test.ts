@@ -73,6 +73,46 @@ describe('SqliteCustomerRepository', () => {
     ).rejects.toBeInstanceOf(CustomerAlreadyActiveError);
   });
 
+  it('leaves a promoted customer without a zone awaiting its route, out of the lists (API ADR 0046)', async () => {
+    insertCustomer(db, {
+      id: 'prospect-1',
+      status: 'PROSPECT',
+      businessName: null,
+      identification: null,
+      identificationType: null,
+    });
+    insertCustomer(db, {
+      id: 'prospect-2',
+      status: 'PROSPECT',
+      tradeName: 'Taller con zona',
+      businessName: null,
+      identification: null,
+      identificationType: null,
+      zoneId: 'zone-1',
+    });
+    const billing = {
+      businessName: 'Lubricantes Pérez Cía. Ltda.',
+      identificationType: 'RUC' as const,
+      address: 'Av. Maldonado S12-45',
+      email: 'facturacion@elpana.ec',
+    };
+
+    const waiting = await repository.promote('prospect-1', {
+      ...billing,
+      identification: '1712345675001',
+    });
+    const zoned = await repository.promote('prospect-2', {
+      ...billing,
+      identification: '0912345675001',
+    });
+
+    expect(waiting.awaitingRoute).toBe(true);
+    expect(zoned.awaitingRoute).toBe(false);
+    expect((await repository.search()).map((customer) => customer.id)).toEqual(['prospect-2']);
+    // Still reachable by id: the visit in progress and its sale keep working.
+    expect(await repository.findById('prospect-1')).not.toBeNull();
+  });
+
   it('searches by name or identification and filters by status', async () => {
     insertCustomer(db, {
       id: 'c1',
@@ -98,5 +138,16 @@ describe('SqliteCustomerRepository', () => {
     const [operation] = db.select().from(outbox).all();
     expect(operation.payload).toEqual({ phone: '0992222222', contactName: null });
     expect(operation.idempotencyKey).toMatch(/^customer-update-c1-/);
+  });
+
+  it('saves the store location from the phone and queues only the point (API ADR 0049)', async () => {
+    insertCustomer(db, { id: 'c1', latitude: null, longitude: null });
+
+    const located = await repository.update('c1', { latitude: -0.2803, longitude: -78.5446 });
+
+    expect(located.hasLocation()).toBe(true);
+    const [operation] = db.select().from(outbox).all();
+    expect(operation).toMatchObject({ entityType: 'CUSTOMER', action: 'UPDATE' });
+    expect(operation.payload).toEqual({ latitude: -0.2803, longitude: -78.5446 });
   });
 });

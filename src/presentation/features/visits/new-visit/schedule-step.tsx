@@ -1,5 +1,5 @@
+import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { QUICK_VISIT_DATES, type QuickVisitDate } from '@/application/route/route-days';
 import type { TeamMember } from '@/core/types/team.types';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { Chip } from '@/presentation/components/ui/chip';
@@ -15,10 +15,8 @@ export interface ScheduleStepProps {
   date: DateKey;
   /** First day that can be chosen. */
   minDate: DateKey;
-  /** In one week, two weeks or a month, already on route days (app ADR 0015). */
-  quickDates: Readonly<Record<QuickVisitDate, DateKey>>;
-  /** The customer's route days only; undefined: any day. */
-  isDateEnabled?: (date: DateKey) => boolean;
+  /** "Siguiente semana": the customer's route day of next week (app ADR 0022). */
+  nextWeekDate: DateKey;
   /** `null` = no agreed time (the visit is planned for the day). */
   time: string | null;
   /** Offered when the user adds a time. */
@@ -36,12 +34,14 @@ export interface ScheduleStepProps {
   teamUnavailable: boolean;
 }
 
-/** Step 3: local date, optional time, assigned seller (supervisors) and notes. */
+/**
+ * Step 3: when (next week's route day, or a date of the seller's choice, on the route or not),
+ * optional time, assigned seller (supervisors) and notes.
+ */
 export function ScheduleStep({
   date,
   minDate,
-  quickDates,
-  isDateEnabled,
+  nextWeekDate,
   time,
   suggestedTime,
   notes,
@@ -55,33 +55,38 @@ export function ScheduleStep({
   onChangeSeller,
   teamUnavailable,
 }: ScheduleStepProps) {
+  // "Elegir fecha" shows the calendar; it opens already when the date is another one.
+  const [choosing, setChoosing] = useState(date !== nextWeekDate);
+  const onNextWeek = !choosing && date === nextWeekDate;
+
   return (
     <View className="gap-4">
       <View className="gap-2">
         <View className="flex-row flex-wrap gap-2">
-          {QUICK_VISIT_DATES.map((key) => (
-            <Chip
-              key={key}
-              testID={`new-visit-quick-${key}`}
-              label={es.newVisit.quickDate(
-                es.newVisit.quickDates[key],
-                formatShortDay(quickDates[key]),
-              )}
-              selected={date === quickDates[key]}
-              onPress={() => onChangeDate(quickDates[key])}
-            />
-          ))}
+          <Chip
+            testID="new-visit-next-week"
+            label={es.newVisit.quickDate(es.newVisit.nextWeek, formatShortDay(nextWeekDate))}
+            selected={onNextWeek}
+            onPress={() => {
+              setChoosing(false);
+              onChangeDate(nextWeekDate);
+            }}
+          />
+          <Chip
+            testID="new-visit-pick-date"
+            label={es.newVisit.pickDate}
+            selected={!onNextWeek}
+            onPress={() => setChoosing(true)}
+          />
         </View>
-        <DatePickerField
-          testID="new-visit-date"
-          label={es.newVisit.date}
-          value={date}
-          minDate={minDate}
-          isDateEnabled={isDateEnabled}
-          onChange={onChangeDate}
-        />
-        {isDateEnabled ? (
-          <Text className="text-xs text-muted-foreground">{es.newVisit.routeDaysHint}</Text>
+        {!onNextWeek ? (
+          <DatePickerField
+            testID="new-visit-date"
+            label={es.newVisit.date}
+            value={date}
+            minDate={minDate}
+            onChange={onChangeDate}
+          />
         ) : null}
       </View>
       <OptionalTimeField

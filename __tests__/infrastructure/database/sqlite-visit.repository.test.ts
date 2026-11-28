@@ -10,6 +10,8 @@ import {
   VisitFailureReasonRequiredError,
   VisitInvalidFailureReasonError,
   VisitNotesRequiredError,
+  VisitNotForTodayError,
+  VisitLostReasonRequiredError,
 } from '@/core/errors/visit.errors';
 import { createTestContext, createTestDatabase } from '../../helpers/test-database';
 import { insertCustomer, SELLER } from '../../helpers/fixtures';
@@ -312,6 +314,48 @@ describe('SqliteVisitRepository', () => {
     });
   });
 
+  it('starts a visit only on its own day (API ADR 0048)', async () => {
+    const tomorrow = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-15T15:00:00.000Z' },
+      SELLER,
+    );
+    await expect(repository.start(tomorrow.id, {})).rejects.toBeInstanceOf(VisitNotForTodayError);
+
+    ctx.setNow(new Date('2026-10-16T15:00:00.000Z'));
+    expect(
+      (await repository.findById(tomorrow.id))?.isOverdueOn('2026-10-16', (iso) =>
+        iso.slice(0, 10),
+      ),
+    ).toBe(true);
+    await expect(repository.start(tomorrow.id, {})).rejects.toBeInstanceOf(VisitNotForTodayError);
+    expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE']);
+  });
+
+  it('deactivates a customer who is not interested, from a collection too, with the reason', async () => {
+    const visit = await repository.schedule(
+      { type: 'COLLECTION', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
+      SELLER,
+    );
+    await repository.start(visit.id, {});
+    const close = (lost?: { reason: 'COMPETITION'; detail: string }) =>
+      repository.complete(visit.id, {
+        outcome: 'NOT_COLLECTED',
+        notes: 'No compra más',
+        failureReason: 'NOT_INTERESTED',
+        lost,
+      });
+
+    await expect(close()).rejects.toBeInstanceOf(VisitLostReasonRequiredError);
+    await close({ reason: 'COMPETITION', detail: '  Le compra a otro  ' });
+
+    expect(outboxRows().at(-1)?.payload).toMatchObject({
+      failureReason: 'NOT_INTERESTED',
+      lost: { reason: 'COMPETITION', detail: 'Le compra a otro' },
+    });
+    const customer = db.select().from(customers).where(eq(customers.id, 'customer-1')).get();
+    expect(customer?.lost).toBe(true);
+  });
+
   it('refuses a cancellation without reason or notes', async () => {
     const visit = await repository.schedule(
       { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
@@ -350,5 +394,19 @@ describe('SqliteVisitRepository', () => {
     expect(await repository.findInProgress(SELLER.userId)).toBeNull();
     await repository.start(early.id, {});
     expect((await repository.findInProgress(SELLER.userId))?.id).toBe(early.id);
+  });
+
+  it('leaves the customers awaiting their route out of the agenda (API ADR 0046)', async () => {
+    const visit = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T13:00:00.000Z' },
+      SELLER,
+    );
+    db.update(customers).set({ awaitingRoute: true }).run();
+    const day = { from: '2026-10-14T05:00:00.000Z', to: '2026-10-15T04:59:59.999Z' };
+
+    expect(await repository.findByRange(day)).toEqual([]);
+    // Asking for that customer's visits still finds them.
+    const own = await repository.findByRange({ ...day, customerId: 'customer-1' });
+    expect(own.map((item) => item.id)).toEqual([visit.id]);
   });
 });

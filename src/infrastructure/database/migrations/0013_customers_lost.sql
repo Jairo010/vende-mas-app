@@ -1,0 +1,1 @@
+ALTER TABLE `customers` ADD `lost` integer DEFAULT false NOT NULL;

@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gte, inArray, lte, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import { VisitEntity } from '@/core/entities/visit.entity';
 import { CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
   VisitAlreadyInProgressError,
   VisitCustomerNotInvoiceableError,
+  VisitLostReasonRequiredError,
   VisitNotFoundError,
   VisitParentNotFoundError,
   VisitStorePhotoRequiredError,
@@ -11,6 +12,9 @@ import {
 import type { ActorContext, IVisitRepositoryPort } from '@/core/ports/visit.repository.port';
 import type { GeoPoint } from '@/core/types/geo.types';
 import {
+  isValidLoss,
+  losesCustomer,
+  MIN_LOST_DETAIL_LENGTH,
   VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER,
   type CancelVisitInput,
   type CompleteVisitInput,
@@ -29,7 +33,7 @@ import type {
   ScheduleVisitRequestDto,
   StartVisitRequestDto,
 } from '@/infrastructure/api/dto/visit.dto';
-import { toZonedIsoString } from '@/shared/utils/date';
+import { toDateKey, todayKey, toZonedIsoString } from '@/shared/utils/date';
 import type { CustomerRow } from '../mappers/customer-row.mapper';
 import { VisitRowMapper } from '../mappers/visit-row.mapper';
 import {
@@ -61,6 +65,13 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
     ];
     if (filter.statuses?.length) conditions.push(inArray(visits.status, filter.statuses));
     if (filter.customerId) conditions.push(eq(visits.customerId, filter.customerId));
+    // The agenda leaves out the customers awaiting their route (API ADR 0046); asking for one
+    // customer's visits still finds them.
+    else {
+      conditions.push(
+        or(isNull(customers.awaitingRoute), eq(customers.awaitingRoute, false)) as SQL,
+      );
+    }
 
     return this.ctx
       .db()
@@ -169,7 +180,8 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
     return this.ctx.db().transaction((tx) => {
       const visit = this.loadOrThrow(tx, id);
-      visit.assertCanStart();
+      // Same rule as the API: on its own day only (ADR 0048).
+      visit.assertCanStartOn(todayKey(now), toDateKey);
 
       // Same rule as the API: one visit in progress per seller.
       const active = tx
@@ -241,6 +253,10 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
         throw new VisitStorePhotoRequiredError();
       }
       VisitEntity.assertCompletionDetails(input.outcome, input.notes, input.failureReason);
+      const loses = losesCustomer(input.failureReason);
+      if (loses && !isValidLoss(input.lost)) {
+        throw new VisitLostReasonRequiredError(MIN_LOST_DETAIL_LENGTH);
+      }
 
       const durationMinutes = visit.start
         ? Math.max(0, Math.round((now.getTime() - new Date(visit.start.at).getTime()) / 60_000))
@@ -273,12 +289,24 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
           .run();
       }
 
+      // Deactivated at once: it leaves the lists of the phone (API ADR 0048).
+      if (loses) {
+        tx.update(customers)
+          .set({ lost: true, updatedAt: nowIso })
+          .where(eq(customers.id, visit.customerId))
+          .run();
+      }
+
       const payload: CompleteVisitRequestDto = {
         outcome: input.outcome,
         endedAt: toZonedIsoString(now),
         location: toLocationDto(input.location),
         notes: input.notes,
         failureReason: input.failureReason,
+        lost:
+          loses && input.lost
+            ? { reason: input.lost.reason, detail: input.lost.detail.trim() }
+            : undefined,
       };
       this.enqueue(tx, id, 'COMPLETE', compact(payload), now, photoId);
 

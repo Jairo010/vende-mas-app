@@ -4,7 +4,7 @@ import type { VisitEntity } from '@/core/entities/visit.entity';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { es } from '@/shared/i18n/es';
-import { formatTime } from '@/shared/utils/date';
+import { formatTime, toDateKey, todayKey } from '@/shared/utils/date';
 import { useThemeColors } from '@/theme';
 import { postponedLabel } from './postponed-label';
 import { formatVisitTime } from './visit-schedule';
@@ -48,6 +48,8 @@ export function VisitCard({
   const scheduledTime = formatVisitTime(visit);
   const times = actualTimes(visit);
   const postponed = postponedLabel(visit);
+  // Not done on its day: it waits to be rescheduled (API ADR 0048).
+  const overdue = visit.isOverdueOn(todayKey(), toDateKey);
 
   return (
     <Pressable
@@ -93,6 +95,9 @@ export function VisitCard({
           {showType ? <Badge size="sm" variant={type.badgeVariant} label={type.label} /> : null}
           <Badge size="sm" variant={status.badgeVariant} label={status.label} />
           {postponed ? <Badge size="sm" variant="warning" label={postponed} /> : null}
+          {overdue ? (
+            <Badge size="sm" variant="destructive" label={es.visits.day.overdueBadge} />
+          ) : null}
           {visit.syncStatus !== 'SYNCED' ? (
             <CloudUpload
               testID="visit-pending-sync"

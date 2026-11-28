@@ -14,8 +14,7 @@ import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useStorePhotoCapture } from '@/application/hooks/device/use-store-photo-capture';
 import { useOrders } from '@/application/hooks/orders/use-orders';
-import { useRouteDays } from '@/application/hooks/route/use-route-days';
-import { nextRouteDates } from '@/application/route/route-days';
+import { useCustomerVisits } from '@/application/hooks/visits/use-customer-visits';
 import { useCancelVisit } from '@/application/hooks/visits/use-cancel-visit';
 import { usePostponeVisit } from '@/application/hooks/visits/use-postpone-visit';
 import { useCheckInVisit } from '@/application/hooks/visits/use-check-in-visit';
@@ -28,6 +27,7 @@ import { VisitAlreadyInProgressError } from '@/core/errors/visit.errors';
 import {
   hasValidVisitNotes,
   losesCustomer,
+  type CustomerLoss,
   type VisitFailureReason,
   type VisitOutcome,
 } from '@/core/types/visit.types';
@@ -53,8 +53,8 @@ import {
   type VisitWorkErrors,
 } from '@/presentation/features/visits/visit-work-panel';
 import { useNow } from '@/shared/hooks/use-now';
-import { todayKey, toDateKey } from '@/shared/utils/date';
-import { suggestNextVisit } from '@/core/value-objects/next-visit';
+import { formatDate, toDateKey, todayKey } from '@/shared/utils/date';
+import { followUpNeed, suggestNextVisitType } from '@/core/value-objects/next-visit';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
 import { es } from '@/shared/i18n/es';
 import { EMPTY_VISIT_DRAFT, useVisitDraftStore } from '@/stores/visit-draft.store';
@@ -73,7 +73,7 @@ export default function VisitScreen() {
   const router = useRouter();
   const colors = useThemeColors();
   const now = useNow();
-  const { user, isAdmin, isSupervisor, isSeller, canSeeLocationTracking } = useAuthSession();
+  const { user, isAdmin, isSupervisor, canSeeLocationTracking } = useAuthSession();
 
   const { visit, isLoading } = useVisit(id);
   const { customer } = useCustomer(visit?.customerId);
@@ -94,7 +94,7 @@ export default function VisitScreen() {
   const { rescheduleVisit, isPending: isRescheduling } = useRescheduleVisit();
   const { cancelVisit, isPending: isCancelling } = useCancelVisit();
   const { postponeVisit, isPending: isPostponing } = usePostponeVisit();
-  const { routeDays } = useRouteDays();
+  const { visits: customerVisits } = useCustomerVisits(visit?.customerId);
   const photo = useStorePhotoCapture();
   const receivablesFilter = useMemo(
     () => ({ customerId: visit?.customerId, onlyOpen: true }),
@@ -142,6 +142,10 @@ export default function VisitScreen() {
   }
 
   const isMine = visit.isAssignedTo(user?.id);
+  // Started on its own day only; an older one is overdue and is rescheduled first (ADR 0048).
+  const today = todayKey(now);
+  const startsToday = visit.canStartOn(today, toDateKey);
+  const overdue = visit.isOverdueOn(today, toDateKey);
   const canManage = isMine || isAdmin || isSupervisor;
   const customerIsActive = (customer?.status ?? visit.customer?.status) === 'ACTIVE';
   const currentStorePhotoUrl =
@@ -166,11 +170,6 @@ export default function VisitScreen() {
     VisitEntity.outcomeRequiresActiveCustomer(draft.outcome) &&
     !customerIsActive;
 
-  // Admins and supervisors plan the routes: only a seller is held to the days of theirs.
-  const routeDates = isSeller
-    ? nextRouteDates(customer?.zoneId, routeDays, todayKey(now), toDateKey(visit.scheduledAt))
-    : [];
-
   const openBilling = () =>
     router.push({ pathname: '/(app)/customer/[id]/billing', params: { id: visit.customerId } });
 
@@ -179,6 +178,9 @@ export default function VisitScreen() {
       pathname: '/(app)/order/new',
       params: { visitId: visit.id, customerId: visit.customerId },
     });
+
+  const openSale = (order: { id: string }) =>
+    router.push({ pathname: '/(app)/order/[id]', params: { id: order.id } });
 
   const collect = (receivable?: { id: string }) =>
     router.push({
@@ -193,26 +195,15 @@ export default function VisitScreen() {
   const openPayment = (payment: { id: string }) =>
     router.push({ pathname: '/(app)/payment/[id]', params: { id: payment.id } });
 
-  const scheduleNext = (closed: VisitEntity = visit) => {
-    // A collection that left something owed leads to another one on the next due date (ADR 0044).
-    const next = suggestNextVisit(
-      {
-        type: closed.type,
-        outcome: closed.outcome,
-        pendingInstallments: openReceivables.flatMap((receivable) => receivable.installments),
-      },
-      new Date(),
-    );
+  const scheduleNext = (closed: VisitEntity = visit) =>
     router.push({
       pathname: '/(app)/visit/new',
       params: {
         customerId: closed.customerId,
-        type: next.type,
+        type: suggestNextVisitType(closed.type),
         parentVisitId: closed.id,
-        ...(next.dueDate ? { date: toDateKey(next.dueDate) } : {}),
       },
     });
-  };
 
   const start = async () => {
     if (inProgress && inProgress.id !== visit.id) {
@@ -246,7 +237,7 @@ export default function VisitScreen() {
     await complete();
   };
 
-  const complete = async () => {
+  const complete = async (loss?: CustomerLoss) => {
     if (!draft.outcome) return;
     const lost = losesCustomer(draft.failureReason);
     try {
@@ -255,6 +246,7 @@ export default function VisitScreen() {
         notes: draft.notes.trim(),
         failureReason: draft.failureReason ?? undefined,
         photoLocalUri: draft.photoUri ?? undefined,
+        lost: lost ? loss : undefined,
       });
       clearDraft(visit.id);
       setShowErrors(false);
@@ -263,10 +255,27 @@ export default function VisitScreen() {
       else if (reading.ok || !canSeeLocationTracking) {
         notify.success(es.visits.toasts.completed, es.visits.toasts.queued);
       } else notify.warning(es.visits.toasts.completed, es.visits.gps.failures[reading.reason]);
-      if (!lost) {
+      // A sale brings its collection tasks, and money still owed has one ahead (app ADR 0022).
+      const need = followUpNeed({
+        type: closed.type,
+        outcome: closed.outcome,
+        lost,
+        ordersTaken: orders.length,
+        owes: openReceivables.some((receivable) => receivable.isOpen()),
+        otherPendingCollections: customerVisits.filter(
+          (other) =>
+            other.id !== closed.id &&
+            other.type === 'COLLECTION' &&
+            (other.status === 'SCHEDULED' || other.status === 'IN_PROGRESS'),
+        ).length,
+      });
+      if (need === 'AUTO_COLLECTION') notify.success(es.visits.followUp.autoCollection);
+      if (need === 'ASK') {
         // Kept until the next visit is saved: closing the app does not skip it.
         requireFollowUp(closed.id);
         scheduleNext(closed);
+      } else {
+        goBack();
       }
     } catch (error) {
       notify.error(error);
@@ -319,6 +328,18 @@ export default function VisitScreen() {
 
   const footer = (() => {
     if (!isMine) return null;
+    if (visit.canStart() && !startsToday) {
+      return overdue ? (
+        <Button
+          testID="visit-reschedule-overdue"
+          size="lg"
+          leftIcon={<CalendarClock size={18} color={colors.primaryForeground} />}
+          onPress={() => setOpenSheet('reschedule')}
+        >
+          {es.visits.day.rescheduleOverdue}
+        </Button>
+      ) : null;
+    }
     if (visit.canStart()) {
       return (
         <Button
@@ -382,6 +403,18 @@ export default function VisitScreen() {
             <AlertBanner variant="info" message={es.visits.readOnly} />
           ) : null}
 
+          {visit.canStart() && !startsToday ? (
+            <AlertBanner
+              variant={overdue ? 'warning' : 'info'}
+              title={overdue ? es.visits.day.overdueBadge : undefined}
+              message={
+                overdue
+                  ? es.visits.day.overdue(formatDate(visit.scheduledAt))
+                  : es.visits.day.notYet(formatDate(visit.scheduledAt))
+              }
+            />
+          ) : null}
+
           {visit.status === 'SCHEDULED' && visit.notes ? (
             <Card className="p-4">
               <Text className="mb-1 text-sm text-muted-foreground">{es.visits.fields.notes}</Text>
@@ -423,6 +456,7 @@ export default function VisitScreen() {
               onTakePhoto={() => void takePhoto()}
               onCompleteBilling={openBilling}
               onTakeOrder={openOrder}
+              onOpenOrder={openSale}
               onCollect={collect}
               onOpenPayment={openPayment}
             />
@@ -454,7 +488,7 @@ export default function VisitScreen() {
           ) : null}
 
           {visit.status === 'COMPLETED' && orders.length > 0 ? (
-            <VisitOrdersCard orders={orders} />
+            <VisitOrdersCard orders={orders} onOpenOrder={openSale} />
           ) : null}
 
           {visit.status === 'CANCELLED' ? (
@@ -541,7 +575,6 @@ export default function VisitScreen() {
 
       <RescheduleVisitSheet
         visit={visit}
-        routeDates={routeDates}
         open={openSheet === 'reschedule'}
         onClose={() => setOpenSheet(null)}
         onConfirm={reschedule}
@@ -557,7 +590,7 @@ export default function VisitScreen() {
         open={openSheet === 'lose'}
         isProspect={!customerIsActive}
         onClose={() => setOpenSheet(null)}
-        onConfirm={complete}
+        onConfirm={(loss) => complete(loss)}
         isSubmitting={isCheckingOut}
       />
       <CancelVisitSheet

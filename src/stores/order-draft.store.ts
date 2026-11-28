@@ -15,12 +15,18 @@ export interface OrderDraft {
   /** Local delivery day; null = server default (one week). */
   deliveryDate: DateKey | null;
   /** How the customer pays; null = once, on the delivery day. */
-  paymentPlan: { type: PaymentPlanType; installments: number; firstDueDate: DateKey } | null;
+  /** How the customer pays; the dates follow the delivery (API ADR 0046). */
+  paymentPlan: { type: PaymentPlanType; installments: number } | null;
 }
 
 /** One draft per visit, or per customer when the order is taken outside a visit. */
 export function orderDraftKey(customerId: string, visitId?: string | null): string {
   return visitId ? `visit:${visitId}` : `customer:${customerId}`;
+}
+
+/** The draft of a sale being corrected during its visit (API ADR 0048). */
+export function orderEditKey(orderId: string): string {
+  return `order:${orderId}`;
 }
 
 interface OrderDraftState {
@@ -41,6 +47,8 @@ interface OrderDraftState {
     key: string,
     patch: Partial<Pick<OrderDraft, 'notes' | 'deliveryDate' | 'paymentPlan'>>,
   ) => void;
+  /** Starts the draft of a sale being edited from the sale itself; keeps one already there. */
+  seedDraft: (key: string, draft: OrderDraft) => void;
   clearDraft: (key: string) => void;
   clearAll: () => void;
 }
@@ -77,6 +85,8 @@ export const useOrderDraftStore = create<OrderDraftState>()(
           if (!draft) return state;
           return { drafts: { ...state.drafts, [key]: { ...draft, ...patch } } };
         }),
+      seedDraft: (key, draft) =>
+        set((state) => (state.drafts[key] ? state : { drafts: { ...state.drafts, [key]: draft } })),
       clearDraft: (key) =>
         set((state) => {
           if (!(key in state.drafts) && !(key in state.vehicles)) return state;

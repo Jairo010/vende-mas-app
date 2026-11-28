@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import type { PaymentEntity } from '@/core/entities/payment.entity';
 import type { ReceivableEntity } from '@/core/entities/receivable.entity';
 import {
@@ -55,6 +55,12 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     const conditions: SQL[] = [];
     if (filter.customerId) conditions.push(eq(receivables.customerId, filter.customerId));
     if (filter.onlyOpen) conditions.push(eq(receivables.status, 'OPEN'));
+    // The collections list leaves out the customers awaiting their route (API ADR 0046).
+    if (!filter.customerId) {
+      conditions.push(
+        or(isNull(customers.awaitingRoute), eq(customers.awaitingRoute, false)) as SQL,
+      );
+    }
 
     const db = this.ctx.db();
     const rows = db

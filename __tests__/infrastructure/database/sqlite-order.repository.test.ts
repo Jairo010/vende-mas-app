@@ -1,21 +1,26 @@
 import { SqliteOrderRepository } from '@/infrastructure/database/repositories/sqlite-order.repository';
-import { outbox } from '@/infrastructure/database/schema';
+import { eq } from 'drizzle-orm';
+import { outbox, receivableInstallments } from '@/infrastructure/database/schema';
 import type { AppDatabase } from '@/infrastructure/database/database.types';
 import {
   OrderCustomerNotActiveError,
   OrderEmptyError,
+  OrderNotEditableError,
   OrderProductUnavailableError,
 } from '@/core/errors/order.errors';
+import { SqliteVisitRepository } from '@/infrastructure/database/repositories/sqlite-visit.repository';
 import { createTestContext, createTestDatabase } from '../../helpers/test-database';
 import { insertCustomer, insertProduct, SELLER } from '../../helpers/fixtures';
 
 describe('SqliteOrderRepository', () => {
   let db: AppDatabase;
   let repository: SqliteOrderRepository;
+  let ctx: ReturnType<typeof createTestContext>;
 
   beforeEach(async () => {
     db = await createTestDatabase();
-    repository = new SqliteOrderRepository(createTestContext(db));
+    ctx = createTestContext(db);
+    repository = new SqliteOrderRepository(ctx);
     insertCustomer(db);
     insertProduct(db);
     insertProduct(db, {
@@ -64,11 +69,62 @@ describe('SqliteOrderRepository', () => {
       ],
       // Explicit dates so the server builds exactly the same installments.
       estimatedDeliveryDate: '2026-10-21T09:30:00-05:00',
-      paymentPlan: { type: 'SINGLE', firstDueDate: '2026-10-21T09:30:00-05:00' },
+      // Collected the week after the delivery; without a route, a week later (API ADR 0046).
+      paymentPlan: { type: 'SINGLE', firstDueDate: '2026-10-28T12:00:00-05:00' },
     });
 
     const [listed] = await repository.findAll({ visitId: 'visit-1' });
     expect(listed.items.map((item) => item.productCode)).toEqual(['LUB-001', 'FIL-010']);
+  });
+
+  it('corrects a sale during its visit and queues ORDER UPDATE after the CREATE (API ADR 0048)', async () => {
+    const visits = new SqliteVisitRepository(ctx);
+    const visit = await visits.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: ctx.now().toISOString() },
+      SELLER,
+    );
+    await visits.start(visit.id, {});
+    const order = await repository.create(
+      {
+        customerId: 'customer-1',
+        visitId: visit.id,
+        items: [{ productId: 'product-1', quantity: 1 }],
+      },
+      SELLER,
+    );
+
+    const edited = await repository.update(
+      order.id,
+      {
+        items: [{ productId: 'product-2', quantity: 4 }],
+        estimatedDeliveryDate: ctx.now().toISOString(),
+        paymentPlan: { type: 'WEEKLY', installments: 2 },
+      },
+      SELLER,
+    );
+
+    expect(edited.items.map((item) => [item.productId, item.quantity])).toEqual([['product-2', 4]]);
+    expect(edited.total).toBe(14.95); // 4 × 3.25 = 13.00 + IVA 1.95
+    const installments = db
+      .select()
+      .from(receivableInstallments)
+      .where(eq(receivableInstallments.receivableId, order.id))
+      .all();
+    expect(installments.map((item) => item.amount)).toEqual([7.47, 7.48]);
+    const operations = db.select().from(outbox).orderBy(outbox.seq).all();
+    expect(operations.map((row) => `${row.entityType} ${row.action}`).slice(-2)).toEqual([
+      'ORDER CREATE',
+      'ORDER UPDATE',
+    ]);
+    expect(operations.at(-1)?.payload).toMatchObject({
+      items: [{ productId: 'product-2', quantity: 4 }],
+      paymentPlan: { type: 'WEEKLY', installments: 2 },
+    });
+
+    await visits.complete(visit.id, { outcome: 'ORDER_TAKEN', notes: 'Pidió filtros' });
+    await expect(
+      repository.update(order.id, { items: [{ productId: 'product-1', quantity: 1 }] }, SELLER),
+    ).rejects.toBeInstanceOf(OrderNotEditableError);
   });
 
   it('only takes orders for ACTIVE customers', async () => {

@@ -50,3 +50,14 @@
 - A seller can still sign out to leave a finished visit, losing the drafts too. The visit then
   appears in the CRM without a next one.
 - The lost mark is not shown on the phone yet: the server keeps it and the CRM shows it.
+
+## Update 2026-11-26 (app ADR 0022)
+
+- The next visit is only required when nothing is planned for the customer: not after a sale, and
+  not while it owes (its collection tasks come from the server). The date step offers "Siguiente
+  semana" or any date; days off the route are allowed again.
+
+## Update 2026-11-27 (app ADR 0023)
+
+- A visit starts on its own day only; an overdue one is rescheduled first.
+- "No le interesa" closes any visit type without a next one, and asks for the reason.

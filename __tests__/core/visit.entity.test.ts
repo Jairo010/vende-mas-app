@@ -3,6 +3,7 @@ import { VisitEntity, type VisitProps } from '@/core/entities/visit.entity';
 import {
   VisitInvalidTransitionError,
   VisitNotesRequiredError,
+  VisitNotForTodayError,
   VisitOutcomeNotAllowedError,
 } from '@/core/errors/visit.errors';
 import { calculateOrderLine, calculateOrderTotals, roundMoney } from '@/core/value-objects/money';
@@ -36,6 +37,21 @@ function visit(overrides: Partial<VisitProps> = {}): VisitEntity {
     ...overrides,
   });
 }
+
+describe('VisitEntity day of the visit (API ADR 0048)', () => {
+  const dayOf = (iso: string) => iso.slice(0, 10);
+
+  it('starts only on its own day and is overdue once that day is gone', () => {
+    const scheduled = visit();
+    expect(scheduled.canStartOn('2026-10-14', dayOf)).toBe(true);
+    expect(scheduled.canStartOn('2026-10-13', dayOf)).toBe(false);
+    expect(scheduled.canStartOn('2026-10-15', dayOf)).toBe(false);
+    expect(scheduled.isOverdueOn('2026-10-15', dayOf)).toBe(true);
+    expect(scheduled.isOverdueOn('2026-10-14', dayOf)).toBe(false);
+    expect(visit({ status: 'COMPLETED' }).isOverdueOn('2026-10-15', dayOf)).toBe(false);
+    expect(() => scheduled.assertCanStartOn('2026-10-15', dayOf)).toThrow(VisitNotForTodayError);
+  });
+});
 
 describe('VisitEntity come back later', () => {
   it('needs a check-in and notes', () => {

@@ -5,14 +5,7 @@ import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
 import { DatePickerField } from '@/presentation/components/ui/date-time-picker-field';
 import { es } from '@/shared/i18n/es';
-import {
-  formatDayLabel,
-  todayKey,
-  toDateKey,
-  toLocalTime,
-  zonedInstant,
-} from '@/shared/utils/date';
-import { ChoiceGroup } from './choice-group';
+import { todayKey, toDateKey, toLocalTime, zonedInstant } from '@/shared/utils/date';
 import { OptionalTimeField } from './optional-time-field';
 
 const DEFAULT_TIME = '09:00';
@@ -23,8 +16,6 @@ const timeOf = (visit: VisitEntity): string | null =>
 
 export interface RescheduleVisitSheetProps {
   visit: VisitEntity;
-  /** The only dates allowed (days of the seller's route). Empty: any date from today on. */
-  routeDates?: readonly string[];
   open: boolean;
   onClose: () => void;
   /** Receives the new ISO instant (local midnight when there is no agreed time). */
@@ -32,32 +23,34 @@ export interface RescheduleVisitSheetProps {
   isSubmitting?: boolean;
 }
 
+/** Its own day, or today for an overdue visit (API ADR 0048). */
+function initialDay(visit: VisitEntity): string {
+  const day = toDateKey(visit.scheduledAt);
+  const today = todayKey();
+  return day < today ? today : day;
+}
+
 /**
- * Moves a scheduled visit to another local date, with or without an agreed time. A customer on
- * the seller's route can only be moved to the days of that route (API ADR 0037).
+ * Moves a scheduled visit to another local date, with or without an agreed time: any day, on the
+ * customer's route or not (API ADR 0047).
  */
 export function RescheduleVisitSheet({
   visit,
-  routeDates = [],
   open,
   onClose,
   onConfirm,
   isSubmitting = false,
 }: RescheduleVisitSheetProps) {
-  const onRoute = routeDates.length > 0;
-  // On a route there is nothing to preselect: the visit's own date is not among the options.
-  const [date, setDate] = useState<string | null>(() =>
-    onRoute ? null : toDateKey(visit.scheduledAt),
-  );
+  const [date, setDate] = useState<string | null>(() => initialDay(visit));
   const [time, setTime] = useState<string | null>(() => timeOf(visit));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setDate(onRoute ? null : toDateKey(visit.scheduledAt));
+    setDate(initialDay(visit));
     setTime(timeOf(visit));
     setError(null);
-  }, [open, onRoute, visit.scheduledAt, visit.hasScheduledTime]);
+  }, [open, visit.scheduledAt, visit.hasScheduledTime]);
 
   const confirm = () => {
     if (date === null) {
@@ -79,30 +72,16 @@ export function RescheduleVisitSheet({
   return (
     <BottomSheet open={open} onClose={onClose} title={es.visits.reschedule.title}>
       <View className="gap-4">
-        {onRoute ? (
-          <ChoiceGroup
-            title={es.visits.reschedule.routeDays}
-            options={routeDates}
-            labelOf={formatDayLabel}
-            value={date}
-            onChange={(value) => {
-              setDate(value);
-              setError(null);
-            }}
-            testIdPrefix="reschedule-route-date"
-          />
-        ) : (
-          <DatePickerField
-            testID="reschedule-date"
-            label={es.newVisit.date}
-            value={date ?? undefined}
-            minDate={todayKey()}
-            onChange={(value) => {
-              setDate(value);
-              setError(null);
-            }}
-          />
-        )}
+        <DatePickerField
+          testID="reschedule-date"
+          label={es.newVisit.date}
+          value={date ?? undefined}
+          minDate={todayKey()}
+          onChange={(value) => {
+            setDate(value);
+            setError(null);
+          }}
+        />
         <OptionalTimeField
           testID="reschedule-time"
           value={time}

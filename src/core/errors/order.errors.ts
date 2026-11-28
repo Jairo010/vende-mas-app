@@ -8,6 +8,18 @@ export class OrderNotFoundError extends DomainError {
   }
 }
 
+/** A sale is edited only during its visit, before anything is paid (API ADR 0048). */
+export class OrderNotEditableError extends DomainError {
+  public readonly code = 'ORDER_NOT_EDITABLE';
+
+  constructor(
+    message = 'Esta venta ya no se puede editar: su visita terminó o ya tiene cobros',
+    details?: unknown,
+  ) {
+    super(message, 409, details);
+  }
+}
+
 export class OrderCustomerNotActiveError extends DomainError {
   public readonly code = 'ORDER_CUSTOMER_NOT_ACTIVE';
 

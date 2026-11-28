@@ -35,7 +35,11 @@ export default function CustomerBillingScreen() {
           return;
         }
       } else {
-        notify.success(es.customers.billing.promoted, es.visits.toasts.queued);
+        // Without a zone it waits for its route in the CRM (API ADR 0046).
+        notify.success(
+          es.customers.billing.promoted,
+          result.awaitingRoute ? es.customers.billing.awaitingRoute : es.visits.toasts.queued,
+        );
       }
       router.back();
     } catch (error) {

@@ -121,6 +121,20 @@ export class OrderEntity {
     return this.sellerOrderNumber ?? this.orderNumber;
   }
 
+  /**
+   * The seller can still correct it (API ADR 0048): taken in a visit that is still in progress,
+   * not invoiced, not cancelled and with nothing collected.
+   */
+  public canBeEdited(visitInProgress: boolean, collected: boolean): boolean {
+    return (
+      this.visitId !== null &&
+      visitInProgress &&
+      !collected &&
+      !this.invoiceNumber &&
+      this.status !== 'CANCELLED'
+    );
+  }
+
   /** Still waiting for the server (no official number yet). */
   public isPendingSync(): boolean {
     return this.orderNumber === null || this.syncStatus !== 'SYNCED';

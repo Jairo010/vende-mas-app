@@ -72,6 +72,28 @@ export class VisitAlreadyInProgressError extends DomainError {
   }
 }
 
+/** A visit is started on its own day only (API ADR 0048). */
+export class VisitNotForTodayError extends DomainError {
+  public readonly code = 'VISIT_NOT_FOR_TODAY';
+
+  constructor(scheduledDay: string) {
+    super('Esta visita no es de hoy: reagéndala para iniciarla', 422, { scheduledDay });
+  }
+}
+
+/** "No le interesa" deactivates the customer: the seller says why (API ADR 0048). */
+export class VisitLostReasonRequiredError extends DomainError {
+  public readonly code = 'VISIT_LOST_REASON_REQUIRED';
+
+  constructor(minDetailLength: number) {
+    super(
+      `Elige por qué el cliente ya no compra y escribe el detalle (mínimo ${minDetailLength} caracteres)`,
+      422,
+      { minDetailLength },
+    );
+  }
+}
+
 export class VisitCustomerNotInvoiceableError extends DomainError {
   public readonly code = 'VISIT_CUSTOMER_NOT_INVOICEABLE';
 

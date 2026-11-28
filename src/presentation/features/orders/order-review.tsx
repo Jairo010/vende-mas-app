@@ -26,6 +26,11 @@ export interface OrderReviewProps {
   onChangeNotes: (notes: string) => void;
   paymentPlan: PaymentPlanValue;
   onChangePaymentPlan: (plan: PaymentPlanValue) => void;
+  /** First payment, from the delivery date and the customer's route (API ADR 0046). */
+  firstDueDate: DateKey | null;
+  provisionalDates: boolean;
+  /** Shown on the delivery date when the seller confirms without one. */
+  deliveryError?: string;
 }
 
 /** Cart review: editable lines, delivery date, notes and estimated totals. */
@@ -40,6 +45,9 @@ export function OrderReview({
   onChangeNotes,
   paymentPlan,
   onChangePaymentPlan,
+  firstDueDate,
+  provisionalDates,
+  deliveryError,
 }: OrderReviewProps) {
   return (
     <View className="gap-4">
@@ -88,6 +96,7 @@ export function OrderReview({
             value={deliveryDate}
             minDate={addDays(todayKey(), 1)}
             onChange={onChangeDeliveryDate}
+            error={deliveryError}
           />
           <Text className="mt-1.5 text-xs text-muted-foreground">
             {es.orders.review.deliveryHint}
@@ -115,6 +124,8 @@ export function OrderReview({
           value={paymentPlan}
           onChange={onChangePaymentPlan}
           total={priced.totals.total}
+          firstDueDate={firstDueDate}
+          provisional={provisionalDates}
         />
       </Card>
 

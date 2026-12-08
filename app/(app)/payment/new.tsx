@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
@@ -14,6 +14,7 @@ import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { PaymentForm } from '@/presentation/features/collections/payment-form';
 import { es } from '@/shared/i18n/es';
@@ -145,14 +146,8 @@ export default function NewPaymentScreen() {
           description={es.collections.noReceivables}
         />
       ) : (
-        <KeyboardAvoidingView
-          className="flex-1"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-            keyboardShouldPersistTaps="handled"
-          >
+        <View className="flex-1">
+          <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
             <PaymentForm
               receivables={receivables}
               receivableId={receivableId}
@@ -164,9 +159,10 @@ export default function NewPaymentScreen() {
               onSubmit={submit}
               isSubmitting={isPending}
             />
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardFormScroll>
+        </View>
       )}
+      <KeyboardDoneBar />
     </View>
   );
 }

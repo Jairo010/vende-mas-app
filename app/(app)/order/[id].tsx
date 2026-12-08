@@ -1,8 +1,8 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MessageCircle, PackageX, Pencil } from 'lucide-react-native';
-import { useCustomer } from '@/application/hooks/customers/use-customer';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PackageX, Pencil } from 'lucide-react-native';
 import { useOrder } from '@/application/hooks/orders/use-order';
 import { useReceivable } from '@/application/hooks/collections/use-receivable';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
@@ -10,7 +10,6 @@ import { useVisit } from '@/application/hooks/visits/use-visit';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
-import { notify } from '@/presentation/components/feedback/toast';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
@@ -19,7 +18,6 @@ import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { InstallmentList } from '@/presentation/features/collections/installment-list';
 import { OrderLineRow } from '@/presentation/features/orders/order-line-row';
-import { shareOrderOnWhatsApp } from '@/presentation/features/orders/order-receipt';
 import { OrderTotals } from '@/presentation/features/orders/order-totals';
 import {
   ORDER_STATUS_BADGES,
@@ -34,15 +32,16 @@ import { useThemeColors } from '@/theme';
 
 /**
  * An order as stored on the device. Once synced it shows the official number and the
- * server's prices (with the adjusted ones listed), and it can be shared on WhatsApp.
+ * server's prices (with the adjusted ones listed). The customer gets it by WhatsApp and
+ * email from the server, so there is nothing to share from here (app ADR 0025).
  */
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
   const modules = useCompanyModules();
   const { order, isLoading } = useOrder(id);
-  const { customer } = useCustomer(order?.customerId);
   // The order's account receivable shares its id.
   const { receivable } = useReceivable(order?.id);
   const { visit } = useVisit(order?.visitId ?? undefined);
@@ -91,10 +90,6 @@ export default function OrderDetailScreen() {
   const invoiceBadge = orderInvoiceBadge(order);
   const productNames = new Map(order.items.map((item) => [item.productId, item.productName]));
 
-  const share = () => {
-    shareOrderOnWhatsApp(order, customer?.phone).catch((error: unknown) => notify.error(error));
-  };
-
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader
@@ -103,7 +98,13 @@ export default function OrderDetailScreen() {
         onBack={goBack}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
+      <ScrollView
+        contentContainerStyle={{
+          padding: 16,
+          gap: 16,
+          paddingBottom: 32 + (editable ? 0 : insets.bottom),
+        }}
+      >
         <Card className="p-4">
           <View className="flex-row flex-wrap items-center gap-2">
             <Badge
@@ -231,26 +232,17 @@ export default function OrderDetailScreen() {
         ) : null}
       </ScrollView>
 
-      <StickyFooter>
-        {editable ? (
+      {editable ? (
+        <StickyFooter>
           <Button
             testID="order-edit"
-            className="mb-2"
             leftIcon={<Pencil size={18} color={colors.primaryForeground} />}
             onPress={openEdit}
           >
             {es.orders.edit.action}
           </Button>
-        ) : null}
-        <Button
-          testID="order-share-whatsapp"
-          variant="secondary"
-          leftIcon={<MessageCircle size={18} color={colors.secondaryForeground} />}
-          onPress={share}
-        >
-          {es.orders.shareWhatsApp}
-        </Button>
-      </StickyFooter>
+        </StickyFooter>
+      ) : null}
     </View>
   );
 }

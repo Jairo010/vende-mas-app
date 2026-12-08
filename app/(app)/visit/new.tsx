@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
@@ -11,6 +11,7 @@ import { VISIT_TYPES, type VisitType } from '@/core/types/visit.types';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { notify } from '@/presentation/components/feedback/toast';
 import { Button } from '@/presentation/components/ui/button';
+import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import {
   CustomerStep,
@@ -195,14 +196,8 @@ export default function NewVisitScreen() {
         onBack={back}
       />
 
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 32 }}
-          keyboardShouldPersistTaps="handled"
-        >
+      <View className="flex-1">
+        <KeyboardFormScroll contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 32 }}>
           <WizardProgress step={step} total={STEP_TITLES.length} title={STEP_TITLES[step]} />
 
           {step === 0 ? <VisitTypeStep value={type} onChange={changeType} /> : null}
@@ -242,7 +237,7 @@ export default function NewVisitScreen() {
               teamUnavailable={teamUnavailable}
             />
           ) : null}
-        </ScrollView>
+        </KeyboardFormScroll>
 
         <StickyFooter>
           <View className="flex-row gap-2">
@@ -262,7 +257,8 @@ export default function NewVisitScreen() {
             </Button>
           </View>
         </StickyFooter>
-      </KeyboardAvoidingView>
+      </View>
+      <KeyboardDoneBar />
     </View>
   );
 }

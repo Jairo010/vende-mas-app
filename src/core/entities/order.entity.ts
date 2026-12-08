@@ -135,6 +135,12 @@ export class OrderEntity {
     );
   }
 
+  /** A real sale: neither cancelled nor refused by the server before getting its number. */
+  public isStanding(): boolean {
+    const refused = this.syncStatus === 'REJECTED' && this.orderNumber === null;
+    return this.status !== 'CANCELLED' && !refused;
+  }
+
   /** Still waiting for the server (no official number yet). */
   public isPendingSync(): boolean {
     return this.orderNumber === null || this.syncStatus !== 'SYNCED';

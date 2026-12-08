@@ -16,7 +16,7 @@ export interface VisitOrdersCardProps {
   onOpenOrder?: (order: OrderEntity) => void;
 }
 
-/** Orders taken in this visit, and the entry point to take a new one. */
+/** The sale taken in this visit, or the entry point to take it: one sale per visit (app ADR 0025). */
 export function VisitOrdersCard({
   orders,
   onTakeOrder,
@@ -24,6 +24,7 @@ export function VisitOrdersCard({
   onOpenOrder,
 }: VisitOrdersCardProps) {
   const colors = useThemeColors();
+  const hasSale = orders.some((order) => order.isStanding());
 
   return (
     <Card className="overflow-hidden p-0">
@@ -48,15 +49,19 @@ export function VisitOrdersCard({
       ))}
 
       {onTakeOrder ? (
-        <View className="border-t border-border p-4">
+        <View className="gap-2 border-t border-border p-4">
           <Button
             testID="visit-take-order"
             variant="secondary"
             leftIcon={<ShoppingCart size={16} color={colors.secondaryForeground} />}
+            disabled={hasSale}
             onPress={onTakeOrder}
           >
             {es.visits.actions.takeOrder}
           </Button>
+          {hasSale ? (
+            <Text className="text-xs text-muted-foreground">{es.visits.order.alreadyTaken}</Text>
+          ) : null}
         </View>
       ) : null}
     </Card>

@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 import {
   BottomSheetBackdrop,
   BottomSheetModal,
   BottomSheetScrollView,
   BottomSheetView,
   type BottomSheetBackdropProps,
+  type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '@/shared/hooks/use-keyboard-height';
 import { useThemeColors } from '@/theme';
+
+/** The sheet finishes growing over the keyboard before its content scrolls. */
+const SETTLE_MS = 350;
 
 export interface BottomSheetProps {
   open: boolean;
@@ -41,6 +46,8 @@ export function BottomSheet({
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const isPresented = useRef(false);
+  const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
+  const keyboardHeight = useKeyboardHeight();
 
   useEffect(() => {
     if (open) {
@@ -58,6 +65,18 @@ export function BottomSheet({
     onClose();
   }, [onClose]);
 
+  // Too tall to fit above the keyboard: its end (what is typed and the buttons) is what matters.
+  useEffect(() => {
+    if (!open || keyboardHeight === 0) return;
+    const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [open, keyboardHeight]);
+
+  // Its keyboard leaves with it: otherwise Android hands it to the first field of the screen below.
+  const handleAnimate = useCallback((_from: number, to: number) => {
+    if (to === -1) Keyboard.dismiss();
+  }, []);
+
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
       <BottomSheetBackdrop
@@ -72,6 +91,12 @@ export function BottomSheet({
   );
 
   const contentStyle = { paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) + 8 };
+  // The sheet grows by the keyboard's height, so its content sits above it. Fields inside must be
+  // React Native's: with gorhom's own input the sheet would also move by itself.
+  const keyboardSpace =
+    open && keyboardHeight > 0 ? (
+      <View style={{ height: Math.max(0, keyboardHeight - insets.bottom) }} />
+    ) : null;
   const header = title ? (
     <View className="mb-4">
       <Text className="text-lg font-bold text-foreground">{title}</Text>
@@ -86,25 +111,29 @@ export function BottomSheet({
       ref={ref}
       snapPoints={snapPoints}
       enableDynamicSizing={!snapPoints}
+      topInset={insets.top}
+      onAnimate={handleAnimate}
       onDismiss={handleDismiss}
       backdropComponent={renderBackdrop}
       backgroundStyle={{ backgroundColor: colors.card }}
       handleIndicatorStyle={{ backgroundColor: colors.mutedForeground, width: 40 }}
-      keyboardBlurBehavior="restore"
     >
       {scrollable ? (
         <BottomSheetScrollView
+          ref={scrollRef}
           testID={testID}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={contentStyle}
         >
           {header}
           {children}
+          {keyboardSpace}
         </BottomSheetScrollView>
       ) : (
         <BottomSheetView testID={testID} style={contentStyle}>
           {header}
           {children}
+          {keyboardSpace}
         </BottomSheetView>
       )}
     </BottomSheetModal>

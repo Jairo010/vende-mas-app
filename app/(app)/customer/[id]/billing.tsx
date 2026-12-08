@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { UserX } from 'lucide-react-native';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
@@ -8,6 +8,7 @@ import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { BillingDataForm } from '@/presentation/features/customers/billing-data-form';
 import { es } from '@/shared/i18n/es';
@@ -65,14 +66,8 @@ export default function CustomerBillingScreen() {
           title={es.customers.notFound}
         />
       ) : (
-        <KeyboardAvoidingView
-          className="flex-1"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
-            keyboardShouldPersistTaps="handled"
-          >
+        <View className="flex-1">
+          <KeyboardFormScroll contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
             {customer.isProspect() ? (
               <>
                 <Text className="text-sm leading-5 text-muted-foreground">
@@ -83,9 +78,10 @@ export default function CustomerBillingScreen() {
             ) : (
               <AlertBanner variant="success" message={es.customers.billing.alreadyActive} />
             )}
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardFormScroll>
+        </View>
       )}
+      <KeyboardDoneBar />
     </View>
   );
 }

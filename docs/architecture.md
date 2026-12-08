@@ -242,7 +242,7 @@ first opportunity visit, first check-in pins the store location).
 ```text
 order/new ──► (ACTIVE customer) ──► catalog + cart draft (MMKV) ──► review ──► useCreateOrder
                  priceOrder() = same promotion/VAT rules as the API (catalog, footer, repository)
-order/[id] ──► official number / pending badge, price adjustments, WhatsApp receipt
+order/[id] ──► official number / pending badge, price adjustments
 customers ──► search · detail (photo, shortcuts, history) · billing form · lookup by RUC (online)
 sync ──► state, rejected (retry = requeue, discard), pending queue in push order
 ```

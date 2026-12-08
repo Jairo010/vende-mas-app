@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FileText, ShoppingCart } from 'lucide-react-native';
 import { useActivePromotions } from '@/application/hooks/catalog/use-active-promotions';
@@ -19,6 +19,7 @@ import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { notify } from '@/presentation/components/feedback/toast';
 import { Button } from '@/presentation/components/ui/button';
+import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { OrderCatalog } from '@/presentation/features/orders/order-catalog';
@@ -324,14 +325,8 @@ export default function NewOrderScreen() {
       ) : null}
 
       {step === 'review' && canTakeOrders ? (
-        <KeyboardAvoidingView
-          className="flex-1"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-            keyboardShouldPersistTaps="handled"
-          >
+        <View className="flex-1">
+          <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
             <OrderReview
               priced={priced}
               products={pricedProducts}
@@ -350,7 +345,7 @@ export default function NewOrderScreen() {
               provisionalDates={routeWeekdays.length === 0}
               deliveryError={deliveryError}
             />
-          </ScrollView>
+          </KeyboardFormScroll>
           <StickyFooter>
             <View className="flex-row gap-2">
               <Button variant="outline" className="flex-1" onPress={() => setStep('catalog')}>
@@ -367,8 +362,9 @@ export default function NewOrderScreen() {
               </Button>
             </View>
           </StickyFooter>
-        </KeyboardAvoidingView>
+        </View>
       ) : null}
+      <KeyboardDoneBar />
     </View>
   );
 }

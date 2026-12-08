@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { TextInput, View } from 'react-native';
 import type { ProductEntity } from '@/core/entities/product.entity';
 import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
@@ -77,8 +76,7 @@ export function QuantitySheet({
         </View>
 
         <View className="flex-row items-center gap-2">
-          {/* Inside a sheet the keyboard handling needs gorhom's input, styled from the theme. */}
-          <BottomSheetTextInput
+          <TextInput
             testID="quantity-input"
             value={typed}
             onChangeText={(text) => setTyped(text.replace(/\D/g, '').slice(0, 4))}

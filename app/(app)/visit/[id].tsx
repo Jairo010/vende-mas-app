@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { BackHandler, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   CalendarClock,
@@ -38,6 +38,7 @@ import { notify } from '@/presentation/components/feedback/toast';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { CancelVisitSheet } from '@/presentation/features/visits/cancel-visit-sheet';
@@ -153,6 +154,8 @@ export default function VisitScreen() {
     customer?.storePhotoLocalUri ??
     visit.customer?.storePhotoUrl ??
     null;
+  // Sold already: no second sale, nor leaving the visit for later by accident (app ADR 0025).
+  const hasSale = orders.some((order) => order.isStanding());
   const photoRequired = visit.needsStorePhoto(Boolean(currentStorePhotoUrl));
 
   const errors: VisitWorkErrors = {};
@@ -383,14 +386,8 @@ export default function VisitScreen() {
         onBack={holdsSeller ? undefined : goBack}
       />
 
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
-          keyboardShouldPersistTaps="handled"
-        >
+      <View className="flex-1">
+        <KeyboardFormScroll contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
           {visit.status !== 'CANCELLED' ? (
             <Card className="px-4 py-3">
               <VisitSteps status={visit.status} />
@@ -549,6 +546,7 @@ export default function VisitScreen() {
                 <Button
                   testID="visit-postpone"
                   variant="outline"
+                  disabled={hasSale}
                   leftIcon={<Hourglass size={16} color={colors.foreground} />}
                   onPress={() => setOpenSheet('postpone')}
                 >
@@ -568,10 +566,10 @@ export default function VisitScreen() {
               ) : null}
             </View>
           ) : null}
-        </ScrollView>
+        </KeyboardFormScroll>
 
         {footer ? <StickyFooter>{footer}</StickyFooter> : null}
-      </KeyboardAvoidingView>
+      </View>
 
       <RescheduleVisitSheet
         visit={visit}
@@ -599,6 +597,7 @@ export default function VisitScreen() {
         onConfirm={cancel}
         isSubmitting={isCancelling}
       />
+      <KeyboardDoneBar />
     </View>
   );
 }

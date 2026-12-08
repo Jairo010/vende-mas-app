@@ -1,6 +1,5 @@
 export * from './order-list-item';
 export * from './order-visuals';
-export * from './order-receipt';
 export * from './product-row';
 export * from './order-totals';
 export * from './order-line-row';

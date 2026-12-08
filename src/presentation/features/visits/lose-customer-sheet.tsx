@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { View } from 'react-native';
 import {
   CUSTOMER_LOST_REASONS,
   MIN_LOST_DETAIL_LENGTH,
@@ -9,8 +8,8 @@ import {
 } from '@/core/types/visit.types';
 import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
+import { SheetNotesInput } from '@/presentation/components/ui/sheet-notes-input';
 import { es } from '@/shared/i18n/es';
-import { FONT_FAMILY, useThemeColors } from '@/theme';
 import { ChoiceGroup } from './choice-group';
 
 const MAX_DETAIL_LENGTH = 500;
@@ -36,7 +35,6 @@ export function LoseCustomerSheet({
   onConfirm,
   isSubmitting = false,
 }: LoseCustomerSheetProps) {
-  const colors = useThemeColors();
   const [reason, setReason] = useState<CustomerLostReason | null>(null);
   const [detail, setDetail] = useState('');
   const [showErrors, setShowErrors] = useState(false);
@@ -58,6 +56,7 @@ export function LoseCustomerSheet({
 
   return (
     <BottomSheet
+      scrollable
       open={open}
       onClose={onClose}
       title={es.visits.lose.title}
@@ -73,34 +72,14 @@ export function LoseCustomerSheet({
           testIdPrefix="lose-reason"
           error={showErrors && !reason ? es.visits.lose.reasonRequired : undefined}
         />
-        {/* Inside a sheet the keyboard handling needs gorhom's input, styled from the theme. */}
-        <BottomSheetTextInput
+        <SheetNotesInput
           testID="lose-customer-detail"
           value={detail}
           onChangeText={setDetail}
           placeholder={es.visits.lose.detailPlaceholder}
-          placeholderTextColor={colors.mutedForeground}
           maxLength={MAX_DETAIL_LENGTH}
-          multiline
-          style={{
-            minHeight: 88,
-            borderWidth: 1,
-            borderColor: showErrors && !detailIsValid ? colors.destructive : colors.border,
-            borderRadius: 12,
-            backgroundColor: colors.background,
-            color: colors.foreground,
-            fontFamily: FONT_FAMILY,
-            fontSize: 15,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            textAlignVertical: 'top',
-          }}
+          error={showErrors && !detailIsValid ? es.visits.lose.detailRequired : undefined}
         />
-        {showErrors && !detailIsValid ? (
-          <Text className="text-xs font-medium text-destructive">
-            {es.visits.lose.detailRequired}
-          </Text>
-        ) : null}
         <Button
           testID="lose-customer-confirm"
           variant="destructive"

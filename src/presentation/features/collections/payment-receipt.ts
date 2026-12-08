@@ -5,7 +5,7 @@ import type { Installment } from '@/core/types/collection.types';
 import { es } from '@/shared/i18n/es';
 import { formatDate, formatDateTime } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
-import { toWhatsAppPhone } from '../orders/order-receipt';
+import { toWhatsAppPhone } from './whatsapp-phone';
 import { PAYMENT_METHOD_VISUALS } from './payment-method-visuals';
 
 /**

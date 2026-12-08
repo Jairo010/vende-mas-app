@@ -10,6 +10,8 @@ export * from './date-picker-modal';
 export * from './time-picker-modal';
 export * from './date-time-picker-field';
 export * from './bottom-sheet';
+export * from './sheet-notes-input';
+export * from './keyboard-form';
 export * from './skeleton';
 export * from './segmented-control';
 export * from './stepper';

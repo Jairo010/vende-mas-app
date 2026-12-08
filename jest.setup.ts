@@ -189,3 +189,9 @@ jest.mock('@gorhom/bottom-sheet', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@gorhom/bottom-sheet/mock'),
 );
+
+// Mock react-native-keyboard-controller with the library's official mock
+jest.mock('react-native-keyboard-controller', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('react-native-keyboard-controller/jest'),
+);

@@ -296,6 +296,7 @@ export const es = {
         '¿El cliente quiere otro pedido? Toma la venta en esta misma visita: sus cobros se agendan solos.',
       linked: 'Ventas de esta visita',
       none: 'Aún no hay ventas en esta visita.',
+      alreadyTaken: 'Ya tomaste la venta de esta visita. Para corregirla, tócala aquí arriba.',
     },
     readOnly: 'Solo el vendedor asignado registra la llegada y la salida de esta visita.',
     validation: {
@@ -712,7 +713,6 @@ export const es = {
     priceAdjustedTitle: 'Precios ajustados',
     priceAdjustedDescription:
       'El servidor aplicó los precios vigentes a estos productos (el total ya está actualizado):',
-    shareWhatsApp: 'Compartir por WhatsApp',
     fields: {
       number: 'Número',
       status: 'Estado',
@@ -724,9 +724,7 @@ export const es = {
       notes: 'Notas',
     },
     receipt: {
-      title: 'VENTA',
       pendingNumber: 'Pendiente de número',
-      footer: 'Gracias por su compra.',
     },
   },
   collections: {

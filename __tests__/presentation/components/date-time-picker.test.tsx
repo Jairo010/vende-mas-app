@@ -51,6 +51,22 @@ describe('Date & Time Pickers', () => {
       expect(onClose).toHaveBeenCalled();
     });
 
+    it('opens on the first allowed day, so an earlier one cannot be confirmed', async () => {
+      const onConfirm = jest.fn();
+      const utils = await render(
+        <DatePickerModal
+          visible={true}
+          minDate="2099-01-15"
+          onConfirm={onConfirm}
+          onClose={jest.fn()}
+        />,
+      );
+
+      await fireEvent.press(utils.getByTestId('confirm-date-btn'));
+
+      expect(onConfirm).toHaveBeenCalledWith('2099-01-15');
+    });
+
     it('only lets the enabled days be picked (route days, app ADR 0015)', async () => {
       const onConfirm = jest.fn();
       // 2026-09-17 is a Thursday: only Thursdays.

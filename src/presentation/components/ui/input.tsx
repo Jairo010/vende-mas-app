@@ -73,6 +73,8 @@ export const Input = forwardRef<TextInput, InputProps>(
               setIsFocused(false);
               onBlur?.(e);
             }}
+            // Notes: the keyboard's enter key is "Listo" and closes it, as in one-line fields.
+            {...(props.multiline && { returnKeyType: 'done', submitBehavior: 'blurAndSubmit' })}
             className={`flex-1 py-3 text-base text-foreground font-normal ${inputClassName}`}
             {...props}
           />

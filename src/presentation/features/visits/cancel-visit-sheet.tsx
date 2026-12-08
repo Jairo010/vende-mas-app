@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { View } from 'react-native';
 import {
   CANCELLATION_FAILURE_REASONS,
   hasValidVisitNotes,
@@ -8,8 +7,8 @@ import {
 } from '@/core/types/visit.types';
 import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
+import { SheetNotesInput } from '@/presentation/components/ui/sheet-notes-input';
 import { es } from '@/shared/i18n/es';
-import { FONT_FAMILY, useThemeColors } from '@/theme';
 import { FailureReasonSelector } from './failure-reason-selector';
 
 const MAX_REASON_LENGTH = 500;
@@ -28,7 +27,6 @@ export function CancelVisitSheet({
   onConfirm,
   isSubmitting = false,
 }: CancelVisitSheetProps) {
-  const colors = useThemeColors();
   const [failureReason, setFailureReason] = useState<VisitFailureReason | null>(null);
   const [notes, setNotes] = useState('');
   const [showErrors, setShowErrors] = useState(false);
@@ -50,6 +48,7 @@ export function CancelVisitSheet({
 
   return (
     <BottomSheet
+      scrollable
       open={open}
       onClose={onClose}
       title={es.visits.cancel.title}
@@ -62,34 +61,14 @@ export function CancelVisitSheet({
           onChange={setFailureReason}
           error={showErrors && !failureReason ? es.visits.validation.reasonRequired : undefined}
         />
-        {/* Inside a sheet the keyboard handling needs gorhom's input, styled from the theme. */}
-        <BottomSheetTextInput
+        <SheetNotesInput
           testID="cancel-visit-reason"
           value={notes}
           onChangeText={setNotes}
           placeholder={es.visits.cancel.reasonPlaceholder}
-          placeholderTextColor={colors.mutedForeground}
           maxLength={MAX_REASON_LENGTH}
-          multiline
-          style={{
-            minHeight: 88,
-            borderWidth: 1,
-            borderColor: showErrors && !notesAreValid ? colors.destructive : colors.border,
-            borderRadius: 12,
-            backgroundColor: colors.background,
-            color: colors.foreground,
-            fontFamily: FONT_FAMILY,
-            fontSize: 15,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            textAlignVertical: 'top',
-          }}
+          error={showErrors && !notesAreValid ? es.visits.validation.notesRequired : undefined}
         />
-        {showErrors && !notesAreValid ? (
-          <Text className="text-xs font-medium text-destructive">
-            {es.visits.validation.notesRequired}
-          </Text>
-        ) : null}
         <Button
           testID="cancel-visit-confirm"
           variant="destructive"

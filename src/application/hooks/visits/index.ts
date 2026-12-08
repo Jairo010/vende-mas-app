@@ -11,3 +11,4 @@ export * from './use-postpone-visit';
 export * from './use-check-in-visit';
 export * from './use-check-out-visit';
 export * from './use-customer-visits';
+export * from './use-visit-results';

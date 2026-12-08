@@ -11,6 +11,7 @@ import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useOrderDraftStore } from '@/stores/order-draft.store';
 import { useRoutePlanStore } from '@/stores/route-plan.store';
 import { teamApiService } from '@/infrastructure/api/services/team-api.service';
+import { visitResultsApiService } from '@/infrastructure/api/services/visit-results-api.service';
 import { secureStorageAdapter } from '@/infrastructure/storage/secure-storage.adapter';
 import { STORAGE_KEYS } from '@/shared/constants/storage-keys.constants';
 import { useAuthStore } from '@/stores/auth.store';
@@ -59,6 +60,7 @@ export function useLogout(
       useOrderDraftStore.getState().clearAll();
       useRoutePlanStore.getState().clearAll();
       teamApiService.clearCache();
+      visitResultsApiService.clearCache();
 
       clearSession();
       queryClient.clear();

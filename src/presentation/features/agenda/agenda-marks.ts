@@ -53,14 +53,14 @@ export function visibleMonthRange(day: DateKey): { from: DateKey; to: DateKey } 
   return { from: startOfWeek(firstOfMonth), to: addDays(startOfWeek(lastOfMonth), 6) };
 }
 
-export interface DaySummary {
+export interface StatusCounts {
   scheduled: number;
   inProgress: number;
   completed: number;
 }
 
-export function summarizeDay(visits: readonly VisitEntity[]): DaySummary {
-  return visits.reduce<DaySummary>(
+export function countStatuses(visits: readonly VisitEntity[]): StatusCounts {
+  return visits.reduce<StatusCounts>(
     (summary, visit) => {
       if (visit.status === 'SCHEDULED') summary.scheduled += 1;
       else if (visit.status === 'IN_PROGRESS') summary.inProgress += 1;

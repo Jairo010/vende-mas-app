@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 import { es } from '@/shared/i18n/es';
-import type { DaySummary } from './agenda-marks';
+import type { StatusCounts } from './agenda-marks';
 
 interface CountProps {
   label: string;
@@ -25,7 +25,7 @@ function Count({ label, value, dotClass, testID }: CountProps) {
  * How the selected day is going: visits done out of the day's total as a bar, and the count of
  * each status under it. Nothing is shown for a day without visits.
  */
-export function AgendaSummary({ summary }: { summary: DaySummary }) {
+export function AgendaSummary({ summary }: { summary: StatusCounts }) {
   const total = summary.scheduled + summary.inProgress + summary.completed;
   if (total === 0) return null;
   const percent = Math.round((summary.completed / total) * 100);

@@ -1,38 +1,51 @@
 import { useMemo, useState } from 'react';
-import { PanResponder, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { CalendarDay } from '@/presentation/components/ui/calendar-day';
-import {
-  formatMonthTitle,
-  MonthGrid,
-  WEEKDAY_LABELS,
-} from '@/presentation/components/ui/month-grid';
+import { formatMonthTitle, MonthGrid } from '@/presentation/components/ui/month-grid';
 import { es } from '@/shared/i18n/es';
-import { addDays, monthOf, shiftMonth, weekOf, type DateKey } from '@/shared/utils/date';
+import { addDays, addMonths, monthOf, type DateKey, type MonthKey } from '@/shared/utils/date';
 import { useThemeColors } from '@/theme';
-import type { CalendarMarks } from './agenda-marks';
-
-/** Horizontal travel that counts as a swipe to the next / previous week or month. */
-const SWIPE_DISTANCE = 40;
-/** Travel after which the calendar takes the gesture from the day buttons. */
-const SWIPE_START = 12;
+import { AgendaDayStrip } from './agenda-day-strip';
+import { visibleMonthRange, type CalendarMarks } from './agenda-marks';
+import type { DaySummary } from './day-summary';
+import { TaskTypeLegend } from './task-type-count';
 
 export interface AgendaCalendarProps {
-  selectedDate: DateKey;
+  month: MonthKey;
   today: DateKey;
-  onDateChange: (date: DateKey) => void;
+  summaries: ReadonlyMap<DateKey, DaySummary>;
+  /** Dots of the whole month view. */
   marks: CalendarMarks;
+  onMonthChange: (month: MonthKey) => void;
+  onOpenDay: (date: DateKey) => void;
+}
+
+/** Every day from the first week of the month to its last one. */
+function daysOf(month: MonthKey): DateKey[] {
+  const { from, to } = visibleMonthRange(`${month}-01`);
+  const days: DateKey[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  return days;
 }
 
 /**
- * Week strip of the home that opens into the whole month, with one dot per visit type. Built
- * with plain views (ADR 0019): what is shown always follows `selectedDate`, so moving to
- * another week or month selects a day in it and the agenda loads that period.
+ * The home calendar: the month's days as a horizontal strip of cards, or the whole month with
+ * dots from its title. Pressing a day opens its tasks. Our own component (ADR 0019).
  */
-export function AgendaCalendar({ selectedDate, today, onDateChange, marks }: AgendaCalendarProps) {
+export function AgendaCalendar({
+  month,
+  today,
+  summaries,
+  marks,
+  onMonthChange,
+  onOpenDay,
+}: AgendaCalendarProps) {
   const colors = useThemeColors();
   const [expanded, setExpanded] = useState(false);
+  // "Hoy" inside the month shown: a new strip, focused on today again.
+  const [focusCount, setFocusCount] = useState(0);
+  const days = useMemo(() => daysOf(month), [month]);
 
   const dots = useMemo(() => {
     const byDay: Record<DateKey, string[]> = {};
@@ -42,114 +55,95 @@ export function AgendaCalendar({ selectedDate, today, onDateChange, marks }: Age
     return byDay;
   }, [marks]);
 
-  const select = (date: DateKey) => {
-    if (date === selectedDate) return;
+  const move = (next: MonthKey) => {
     Haptics.selectionAsync().catch(() => {});
-    onDateChange(date);
+    onMonthChange(next);
   };
 
-  /** The same weekday of the next (+1) or previous (-1) week; the month while it is open. */
-  const neighbour = (direction: 1 | -1): DateKey =>
-    expanded ? shiftMonth(selectedDate, direction) : addDays(selectedDate, 7 * direction);
-
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_event, gesture) =>
-          Math.abs(gesture.dx) > SWIPE_START && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
-        onPanResponderRelease: (_event, gesture) => {
-          if (Math.abs(gesture.dx) < SWIPE_DISTANCE) return;
-          Haptics.selectionAsync().catch(() => {});
-          const direction = gesture.dx < 0 ? 1 : -1;
-          onDateChange(
-            expanded ? shiftMonth(selectedDate, direction) : addDays(selectedDate, 7 * direction),
-          );
-        },
-      }),
-    [expanded, selectedDate, onDateChange],
-  );
+  const goToToday = () => {
+    setExpanded(false);
+    setFocusCount((count) => count + 1);
+    move(monthOf(today));
+  };
 
   const Toggle = expanded ? ChevronUp : ChevronDown;
 
   return (
-    <View testID="agenda-calendar" className="border-b border-border bg-card px-3 pb-1 pt-2">
-      <View className="mb-2 flex-row items-center justify-between">
+    <View testID="agenda-calendar" className="gap-3 py-3">
+      <View className="flex-row items-center justify-between px-4">
         <Pressable
           testID="agenda-calendar-previous"
           accessibilityRole="button"
-          accessibilityLabel={expanded ? es.agenda.previousMonth : es.agenda.previousWeek}
-          onPress={() => select(neighbour(-1))}
+          accessibilityLabel={es.agenda.previousMonth}
+          onPress={() => move(addMonths(month, -1))}
           hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-xl active:bg-muted"
+          className="h-10 w-10 items-center justify-center rounded-xl active:bg-muted"
         >
           <ChevronLeft size={20} color={colors.foreground} />
         </Pressable>
 
-        <Pressable
-          testID="agenda-calendar-title"
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          accessibilityHint={expanded ? es.agenda.showWeek : es.agenda.showMonth}
-          onPress={() => setExpanded((current) => !current)}
-          className="flex-row items-center rounded-xl px-3 py-1.5 active:bg-muted"
-        >
-          <Text className="mr-1 text-base font-bold text-foreground">
-            {formatMonthTitle(monthOf(selectedDate))}
-          </Text>
-          <Toggle size={18} color={colors.mutedForeground} />
-        </Pressable>
+        <View className="flex-row items-center gap-2">
+          <Pressable
+            testID="agenda-calendar-title"
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityHint={expanded ? es.agenda.showDays : es.agenda.showMonth}
+            onPress={() => setExpanded((current) => !current)}
+            className="flex-row items-center rounded-xl px-3 py-2 active:bg-muted"
+          >
+            <Text className="mr-1 text-base font-bold text-foreground">
+              {formatMonthTitle(month)}
+            </Text>
+            <Toggle size={18} color={colors.mutedForeground} />
+          </Pressable>
+          <Pressable
+            testID="agenda-go-today"
+            accessibilityRole="button"
+            onPress={goToToday}
+            hitSlop={8}
+            className="rounded-full border border-border px-3 py-1 active:bg-muted"
+          >
+            <Text className="text-xs font-semibold text-foreground">{es.agenda.goToToday}</Text>
+          </Pressable>
+        </View>
 
         <Pressable
           testID="agenda-calendar-next"
           accessibilityRole="button"
-          accessibilityLabel={expanded ? es.agenda.nextMonth : es.agenda.nextWeek}
-          onPress={() => select(neighbour(1))}
+          accessibilityLabel={es.agenda.nextMonth}
+          onPress={() => move(addMonths(month, 1))}
           hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-xl active:bg-muted"
+          className="h-10 w-10 items-center justify-center rounded-xl active:bg-muted"
         >
           <ChevronRight size={20} color={colors.foreground} />
         </Pressable>
       </View>
 
-      <View {...swipe.panHandlers}>
-        {expanded ? (
+      {expanded ? (
+        <View className="px-4">
           <MonthGrid
-            month={monthOf(selectedDate)}
-            selectedDate={selectedDate}
+            month={month}
+            selectedDate={null}
             today={today}
-            onSelectDay={select}
+            onSelectDay={onOpenDay}
             dots={dots}
-            dayTestIDPrefix="agenda-day"
+            dayTestIDPrefix="agenda-month-day"
           />
-        ) : (
-          <View className="h-14 flex-row">
-            {weekOf(selectedDate).map((date, index) => (
-              <View key={date} className="flex-1 p-0.5">
-                <CalendarDay
-                  testID={`agenda-day-${date}`}
-                  date={date}
-                  weekdayLabel={WEEKDAY_LABELS[index]}
-                  selected={date === selectedDate}
-                  isToday={date === today}
-                  dots={dots[date]}
-                  onPress={select}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
+        </View>
+      ) : (
+        <AgendaDayStrip
+          key={`${month}-${focusCount}`}
+          days={days}
+          today={today}
+          focusDate={monthOf(today) === month ? today : `${month}-01`}
+          summaries={summaries}
+          onOpenDay={onOpenDay}
+        />
+      )}
 
-      <Pressable
-        testID="agenda-calendar-toggle"
-        accessibilityRole="button"
-        accessibilityLabel={expanded ? es.agenda.showWeek : es.agenda.showMonth}
-        onPress={() => setExpanded((current) => !current)}
-        hitSlop={8}
-        className="items-center py-1.5"
-      >
-        <View className="h-1 w-10 rounded-full bg-muted-foreground/30" />
-      </Pressable>
+      <View className="px-4">
+        <TaskTypeLegend />
+      </View>
     </View>
   );
 }

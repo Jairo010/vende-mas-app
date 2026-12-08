@@ -19,6 +19,18 @@ export const VISIT_OUTCOMES = [
 ] as const;
 export type VisitOutcome = (typeof VISIT_OUTCOMES)[number];
 
+/** What a visit achieved, as the server classifies it (API ADR 0036). */
+export type VisitResult = 'SUCCESS' | 'FAILED' | 'FOLLOW_UP' | 'PENDING' | 'EXCLUDED';
+
+/** A visit reduced to what the percentages of its day need. */
+export interface VisitResultItem {
+  type: VisitType;
+  status: VisitStatus;
+  /** ISO instant. */
+  scheduledAt: string;
+  result: VisitResult;
+}
+
 /** Outcomes that make sense for each kind of visit (same rule as the API). */
 export const OUTCOMES_BY_TYPE: Readonly<Record<VisitType, readonly VisitOutcome[]>> = {
   OPPORTUNITY: ['INTERESTED', 'NOT_INTERESTED', 'FOLLOW_UP', 'SALE_CLOSED'],

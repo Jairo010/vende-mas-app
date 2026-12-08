@@ -3,3 +3,7 @@ export * from './agenda-calendar';
 export * from './agenda-summary';
 export * from './agenda-groups';
 export * from './agenda-type-group';
+export * from './day-summary';
+export * from './task-type-count';
+export * from './agenda-day-card';
+export * from './agenda-day-strip';

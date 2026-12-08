@@ -1,3 +1,5 @@
+import type { VisitResultItem } from '@/core/types/visit.types';
+
 /** Wire format of the API visits module (`/api/v1/visits`, also used by sync). */
 
 export interface CheckpointLocationDto {
@@ -108,4 +110,10 @@ export interface CancelVisitRequestDto {
   failureReason: string;
   reason: string;
   cancelledAt?: string;
+}
+
+/** `GET /api/v1/visits/calendar` response (only what the app reads). */
+export interface VisitCalendarResponseDto {
+  visits: VisitResultItem[];
+  truncated: boolean;
 }

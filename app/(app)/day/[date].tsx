@@ -77,7 +77,8 @@ export default function DayScreen() {
   const zoneNames = useMemo(() => new Map(zones.map((zone) => [zone.id, zone.name])), [zones]);
   const zoneOf = (visit: VisitEntity) =>
     visit.customer?.zoneId ? zoneNames.get(visit.customer.zoneId) : null;
-  const hasRoute = date === today && sections.length > 0 && modules.has('ROUTES');
+  // Today's route, or a preview of a coming day's.
+  const hasRoute = date >= today && sections.length > 0 && modules.has('ROUTES');
 
   const openVisit = (visit: VisitEntity) =>
     router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } });
@@ -117,7 +118,7 @@ export default function DayScreen() {
                 testID="day-optimal-route"
                 className="flex-1"
                 leftIcon={<Route size={16} color={colors.primaryForeground} />}
-                onPress={() => router.push('/(app)/route')}
+                onPress={() => router.push({ pathname: '/(app)/route', params: { date } })}
               >
                 {es.agenda.optimalRoute}
               </Button>

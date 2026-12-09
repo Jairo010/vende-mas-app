@@ -1,42 +1,49 @@
 import { useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { MapPinOff, Route } from 'lucide-react-native';
-import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { MapPinOff, Maximize2, Minimize2, Route } from 'lucide-react-native';
 import { useRoutePlan } from '@/application/hooks/route/use-route-plan';
-import { useCheckInVisit } from '@/application/hooks/visits/use-check-in-visit';
-import { useVisitInProgress } from '@/application/hooks/visits/use-visit-in-progress';
 import type { VisitEntity } from '@/core/entities/visit.entity';
-import { VisitAlreadyInProgressError } from '@/core/errors/visit.errors';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
-import { notify } from '@/presentation/components/feedback/toast';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DayTaskCard } from '@/presentation/features/agenda/day-task-card';
 import { RouteMap } from '@/presentation/features/route/route-map';
 import { RouteStopRow } from '@/presentation/features/route/route-stop-row';
 import { RouteSummaryCard } from '@/presentation/features/route/route-summary-card';
 import { ENV } from '@/shared/config/env.config';
 import { es } from '@/shared/i18n/es';
-import { formatDayLabel, toDateKey, todayKey } from '@/shared/utils/date';
+import { formatDayLabel, todayKey } from '@/shared/utils/date';
 import { googleMapsDirectionsUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
 
 /**
- * Optimal route of today's pending visits: map with the numbered stops and the drive, the
- * order with travel times, and shortcuts to navigate with Google Maps. The plan is trimmed as
- * visits are done in order and recomputed when the day changes (see `useRoutePlan`).
+ * Optimal route of a day's pending tasks (today by default): the map with a numbered point and
+ * the name of each store, the order with travel times, and shortcuts to drive with Google Maps.
+ * Tasks left for later go last; done ones leave the route. Each stop opens its task. Another day
+ * is a preview (see `useRoutePlan`).
  */
 export default function RouteScreen() {
+  const params = useLocalSearchParams<{ date?: string }>();
   const router = useRouter();
   const colors = useThemeColors();
-  const { user, canSeeLocationTracking } = useAuthSession();
-  const { plan, items, unlocated, hasStops, isLoading, isComputing, error, recompute } =
-    useRoutePlan();
-  const { visit: inProgress } = useVisitInProgress();
-  const { checkIn } = useCheckInVisit();
-  const [startingId, setStartingId] = useState<string | null>(null);
+  const date = params.date ?? todayKey();
+  const {
+    plan,
+    items,
+    unlocated,
+    done,
+    isPreview,
+    hasStops,
+    isLoading,
+    isComputing,
+    error,
+    recompute,
+  } = useRoutePlan(date);
+  const [mapExpanded, setMapExpanded] = useState(false);
 
   const openVisit = (visit: VisitEntity) =>
     router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } });
@@ -47,31 +54,7 @@ export default function RouteScreen() {
     if (url) Linking.openURL(url).catch(() => {});
   };
 
-  const next = items[0]?.visit;
-  const canStartNext =
-    next !== undefined &&
-    next.canStartOn(todayKey(), toDateKey) &&
-    next.isAssignedTo(user?.id) &&
-    (!inProgress || inProgress.id === next.id);
-
-  const startVisit = async (visit: VisitEntity) => {
-    if (startingId) return;
-    if (inProgress && inProgress.id !== visit.id) {
-      notify.error(new VisitAlreadyInProgressError(inProgress.id));
-      return;
-    }
-    setStartingId(visit.id);
-    try {
-      const { reading } = await checkIn(visit.id);
-      if (reading.ok || !canSeeLocationTracking) notify.success(es.visits.toasts.started);
-      else notify.warning(es.visits.toasts.started, es.visits.gps.failures[reading.reason]);
-      openVisit(visit);
-    } catch (caught) {
-      notify.error(caught);
-    } finally {
-      setStartingId(null);
-    }
-  };
+  const laterFrom = plan?.postponedFrom;
 
   const content = (() => {
     // Until the first plan arrives (or fails), the route is being computed.
@@ -107,72 +90,107 @@ export default function RouteScreen() {
       );
     }
 
+    // Without a Maps key (Android build) the list and Google Maps shortcuts still work.
+    const showMap = plan !== null && ENV.MAPS_AVAILABLE;
+
     return (
       <View className="flex-1">
-        {/* Without a Maps key (Android build) the list and Google Maps shortcuts still work. */}
-        {plan && ENV.MAPS_AVAILABLE ? (
-          <View style={{ height: '42%' }}>
+        {showMap ? (
+          <View style={mapExpanded ? { flex: 1 } : { height: '42%' }}>
             <RouteMap plan={plan} items={items} onSelect={openVisit} />
+            <Pressable
+              testID="route-map-expand"
+              accessibilityRole="button"
+              accessibilityLabel={mapExpanded ? es.route.collapseMap : es.route.expandMap}
+              onPress={() => setMapExpanded((current) => !current)}
+              className="absolute right-3 top-3 h-11 w-11 items-center justify-center rounded-xl border border-border bg-card active:bg-muted"
+            >
+              {mapExpanded ? (
+                <Minimize2 size={20} color={colors.foreground} />
+              ) : (
+                <Maximize2 size={20} color={colors.foreground} />
+              )}
+            </Pressable>
           </View>
         ) : null}
 
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}>
-          {plan ? (
-            <RouteSummaryCard
-              plan={plan}
-              isComputing={isComputing}
-              onRecompute={() => void recompute()}
-              onNavigateNext={() => openInGoogleMaps(true)}
-              onOpenFullRoute={() => openInGoogleMaps(false)}
-            />
-          ) : null}
+        {showMap && mapExpanded ? null : (
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}>
+            {isPreview ? <AlertBanner variant="info" message={es.route.preview} /> : null}
 
-          {items.map(({ visit, leg, position }, index) => (
-            <RouteStopRow
-              key={visit.id}
-              position={position}
-              visit={visit}
-              leg={leg}
-              isNext={index === 0}
-              onPress={openVisit}
-              onStart={index === 0 && canStartNext ? startVisit : undefined}
-              isStarting={startingId === visit.id}
-            />
-          ))}
+            {plan && !isPreview ? (
+              <RouteSummaryCard
+                plan={plan}
+                isComputing={isComputing}
+                onRecompute={() => void recompute()}
+                onNavigateNext={() => openInGoogleMaps(true)}
+                onOpenFullRoute={() => openInGoogleMaps(false)}
+              />
+            ) : null}
 
-          {unlocated.length > 0 ? (
-            <Card className="gap-2 p-4">
-              <View className="flex-row items-center">
-                <MapPinOff size={16} color={colors.mutedForeground} />
-                <Text className="ml-2 text-sm font-semibold text-foreground">
-                  {es.route.unlocatedTitle}
-                </Text>
+            {items.map(({ visit, leg, position }, index) => (
+              <View key={visit.id} className="gap-2">
+                {laterFrom !== undefined && index === laterFrom ? (
+                  <Text className="text-sm font-bold uppercase text-muted-foreground">
+                    {es.route.later}
+                  </Text>
+                ) : null}
+                <RouteStopRow
+                  position={position}
+                  visit={visit}
+                  leg={leg}
+                  isNext={index === 0 && !isPreview}
+                  onPress={openVisit}
+                />
               </View>
-              <Text className="text-xs leading-4 text-muted-foreground">
-                {es.route.unlocatedDescription}
-              </Text>
-              {unlocated.map((visit) => (
-                <Text
-                  key={visit.id}
-                  testID={`route-unlocated-${visit.id}`}
-                  className="text-sm text-foreground"
-                  onPress={() => openVisit(visit)}
-                >
-                  • {visit.customer?.tradeName ?? '—'}
+            ))}
+
+            {unlocated.length > 0 ? (
+              <Card className="gap-2 p-4">
+                <View className="flex-row items-center">
+                  <MapPinOff size={16} color={colors.mutedForeground} />
+                  <Text className="ml-2 text-sm font-semibold text-foreground">
+                    {es.route.unlocatedTitle}
+                  </Text>
+                </View>
+                <Text className="text-xs leading-4 text-muted-foreground">
+                  {es.route.unlocatedDescription}
                 </Text>
-              ))}
-            </Card>
-          ) : null}
-        </ScrollView>
+                {unlocated.map((visit) => (
+                  <Text
+                    key={visit.id}
+                    testID={`route-unlocated-${visit.id}`}
+                    className="text-sm text-foreground"
+                    onPress={() => openVisit(visit)}
+                  >
+                    • {visit.customer?.tradeName ?? '—'}
+                  </Text>
+                ))}
+              </Card>
+            ) : null}
+
+            {done.length > 0 ? (
+              <View className="gap-2">
+                <Text className="text-sm font-bold uppercase text-muted-foreground">
+                  {es.route.doneTitle} ({done.length})
+                </Text>
+                {done.map((visit) => (
+                  <DayTaskCard key={visit.id} visit={visit} />
+                ))}
+              </View>
+            ) : null}
+          </ScrollView>
+        )}
       </View>
     );
   })();
 
   return (
     <View className="flex-1 bg-background">
+      {/* The date of the route is always on screen, so the seller never follows the wrong day. */}
       <ScreenHeader
         title={es.route.title}
-        subtitle={formatDayLabel(todayKey())}
+        subtitle={es.route.routeOf(formatDayLabel(date))}
         onBack={() => router.back()}
       />
       <OfflineBanner />

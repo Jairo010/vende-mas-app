@@ -175,9 +175,16 @@ export const es = {
     stops: 'Paradas',
     updatedAt: 'Actualizada a las',
     next: 'Siguiente',
-    emptyTitle: 'No tienes visitas pendientes hoy',
+    later: 'Más tarde',
+    routeOf: (day: string) => `Ruta del ${day}`,
+    preview:
+      'Vista previa: el orden se calcula desde donde estás ahora. Las tareas se inician el día de la ruta.',
+    doneTitle: 'Ya hechas',
+    expandMap: 'Ver el mapa completo',
+    collapseMap: 'Ver el mapa con la lista',
+    emptyTitle: 'No tienes tareas pendientes este día',
     emptyDescription:
-      'Cuando tengas visitas programadas para hoy, aquí verás el mejor orden para hacerlas.',
+      'Cuando tengas tareas programadas para este día, aquí verás el mejor orden para hacerlas.',
     errorTitle: 'No se pudo calcular la ruta',
     retry: 'Reintentar',
     unlocatedTitle: 'Sin ubicación',

@@ -8,10 +8,14 @@ import { decodePolyline } from '@/shared/utils/polyline';
 import { googleMapStyle, useAppColorScheme, useThemeColors } from '@/theme';
 import { VISIT_TYPE_VISUALS } from '../visits/visit-visuals';
 
-const FIT_PADDING = { top: 56, right: 48, bottom: 56, left: 48 };
+const FIT_PADDING = { top: 72, right: 72, bottom: 72, left: 72 };
 /** Custom marker views are snapshotted: track changes only until they have rendered. */
 const MARKER_RENDER_MS = 800;
 const INITIAL_DELTA = 0.05;
+const NUMBER_SIZE = 32;
+const LABEL_WIDTH = 132;
+/** Where the number's center sits in the marker (number on top, name under it). */
+const MARKER_ANCHOR = { x: 0.5, y: 0.3 };
 
 export interface RouteMapItem {
   visit: VisitEntity;
@@ -26,9 +30,9 @@ export interface RouteMapProps {
 }
 
 /**
- * Route of the day: numbered stops (colored by visit type) and the drive to follow. Google
- * Maps on Android (free mobile SDK), Apple Maps on iPhone. An estimated route is drawn as a
- * dashed straight line between stops.
+ * Route of the day: a point per store with its number on the route and its name (colored by
+ * task type), and the way between them. Google Maps on Android (free mobile SDK), Apple Maps on
+ * iPhone. An estimated route is drawn as dashed straight lines between stops.
  */
 export function RouteMap({ plan, items, onSelect }: RouteMapProps) {
   const colors = useThemeColors();
@@ -82,6 +86,10 @@ export function RouteMap({ plan, items, onSelect }: RouteMapProps) {
         longitudeDelta: INITIAL_DELTA,
       }}
       onMapReady={() => setIsReady(true)}
+      onLayout={() => {
+        // The map grows to full screen and back: keep every stop in view.
+        if (isReady) fit();
+      }}
       showsUserLocation
       showsMyLocationButton={false}
       toolbarEnabled={false}
@@ -107,22 +115,48 @@ export function RouteMap({ plan, items, onSelect }: RouteMapProps) {
 
       {items.map(({ visit, leg, position }) => {
         const typeColor = colors[VISIT_TYPE_VISUALS[visit.type].token];
+        const name = visit.customer?.tradeName ?? '';
         return (
           <Marker
             key={visit.id}
             identifier={visit.id}
             coordinate={leg.point}
-            title={`${position}. ${visit.customer?.tradeName ?? ''}`}
+            anchor={MARKER_ANCHOR}
+            title={`${position}. ${name}`}
             onCalloutPress={() => onSelect?.(visit)}
             tracksViewChanges={tracksViewChanges}
           >
-            <View
-              className="h-8 w-8 items-center justify-center rounded-full border-2"
-              style={{ backgroundColor: typeColor, borderColor: colors.card }}
-            >
-              <Text className="text-sm font-bold" style={{ color: colors.primaryForeground }}>
-                {position}
-              </Text>
+            <View className="items-center" style={{ width: LABEL_WIDTH }}>
+              <View
+                className="items-center justify-center rounded-full border-2"
+                style={{
+                  width: NUMBER_SIZE,
+                  height: NUMBER_SIZE,
+                  backgroundColor: typeColor,
+                  borderColor: colors.card,
+                }}
+              >
+                <Text className="text-sm font-bold" style={{ color: colors.primaryForeground }}>
+                  {position}
+                </Text>
+              </View>
+              {/* The store's name next to its point, so the seller knows each place. */}
+              <View
+                className="mt-0.5 rounded-md border px-1.5 py-0.5"
+                style={{
+                  backgroundColor: colors.card,
+                  borderColor: typeColor,
+                  maxWidth: LABEL_WIDTH,
+                }}
+              >
+                <Text
+                  className="text-[11px] font-semibold"
+                  style={{ color: colors.foreground }}
+                  numberOfLines={1}
+                >
+                  {name}
+                </Text>
+              </View>
             </View>
           </Marker>
         );

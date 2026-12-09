@@ -51,6 +51,7 @@ export class CollectionMapper {
   static toPayment(dto: CollectionPaymentResponseDto): PaymentEntity {
     return PaymentEntity.create({
       id: dto.id,
+      receiptId: dto.receiptId ?? dto.id,
       receivableId: dto.receivableId,
       customerId: dto.customerId,
       customerName: null,

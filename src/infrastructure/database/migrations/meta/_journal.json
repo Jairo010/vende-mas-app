@@ -99,6 +99,13 @@
       "when": 1795747549170,
       "tag": "0013_customers_lost",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796854018062,
+      "tag": "0014_payments_receipt_id",
+      "breakpoints": true
     }
   ]
 }

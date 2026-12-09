@@ -162,7 +162,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
       }
 
       for (const payment of changes.payments) {
-        if (pending.has(payment.id)) continue;
+        if (pending.has(payment.id) || pending.has(payment.receiptId)) continue;
         const row = CollectionRowMapper.toPaymentColumns(payment, payment.paidAt);
         tx.insert(payments)
           .values({ ...row, syncStatus: 'SYNCED' })

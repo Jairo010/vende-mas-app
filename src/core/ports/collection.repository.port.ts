@@ -20,6 +20,8 @@ export interface ICollectionRepositoryPort {
   /** Newest first. */
   findPayments(filter?: PaymentFilter): Promise<PaymentEntity[]>;
   findPaymentById(id: string): Promise<PaymentEntity | null>;
+  /** Every payment of one collection, in the order the money was applied (API ADR 0053). */
+  findReceiptPayments(receiptId: string): Promise<PaymentEntity[]>;
   getCustomerBalance(customerId: string, asOf?: Date): Promise<CustomerBalance>;
   /** Applies the payment to the installments (oldest first) and queues PAYMENT CREATE. */
   registerPayment(input: RegisterPaymentInput, actor: ActorContext): Promise<PaymentEntity>;

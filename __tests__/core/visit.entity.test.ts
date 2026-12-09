@@ -2,6 +2,7 @@ import { isPostponedOn } from '@/application/route/route-plan';
 import { VisitEntity, type VisitProps } from '@/core/entities/visit.entity';
 import {
   VisitInvalidTransitionError,
+  VisitRescheduleToPastError,
   VisitNotesRequiredError,
   VisitNotForTodayError,
   VisitOutcomeNotAllowedError,
@@ -37,6 +38,8 @@ function visit(overrides: Partial<VisitProps> = {}): VisitEntity {
     ...overrides,
   });
 }
+
+const dayOf = (instant: string) => instant.slice(0, 10);
 
 describe('VisitEntity day of the visit (API ADR 0048)', () => {
   const dayOf = (iso: string) => iso.slice(0, 10);
@@ -105,9 +108,18 @@ describe('VisitEntity state machine', () => {
     expect(() => visit({ status: 'CANCELLED' }).assertCanCancel()).toThrow(
       VisitInvalidTransitionError,
     );
-    expect(() => visit({ status: 'IN_PROGRESS' }).assertCanReschedule()).toThrow(
-      VisitInvalidTransitionError,
+    expect(() =>
+      visit({ status: 'IN_PROGRESS' }).assertCanRescheduleTo('2026-10-20', '2026-10-14', dayOf),
+    ).toThrow(VisitInvalidTransitionError);
+  });
+
+  it('reschedules to today or later, never to a day already gone (API ADR 0054)', () => {
+    const pending = visit();
+    expect(() => pending.assertCanRescheduleTo('2026-10-13', '2026-10-14', dayOf)).toThrow(
+      VisitRescheduleToPastError,
     );
+    expect(() => pending.assertCanRescheduleTo('2026-10-14', '2026-10-14', dayOf)).not.toThrow();
+    expect(() => pending.assertCanRescheduleTo('2026-10-12', '2026-10-10', dayOf)).not.toThrow();
   });
 
   it('only accepts outcomes of its type', () => {

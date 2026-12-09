@@ -5,6 +5,7 @@ import {
   VisitInvalidTransitionError,
   VisitNotesRequiredError,
   VisitNotForTodayError,
+  VisitRescheduleToPastError,
   VisitOutcomeNotAllowedError,
 } from '../errors/visit.errors';
 import {
@@ -270,8 +271,18 @@ export class VisitEntity {
     assertNotes(notes);
   }
 
-  public assertCanReschedule(): void {
+  /**
+   * Pending, and to today or later (API ADR 0054): an earlier day still to come is fine (the
+   * 15th to the 12th), a day already gone is not.
+   */
+  public assertCanRescheduleTo(
+    scheduledAt: string,
+    today: string,
+    dayOf: (instant: string) => string,
+  ): void {
     if (!this.canReschedule()) throw new VisitInvalidTransitionError(this.status, 'SCHEDULED');
+    const day = dayOf(scheduledAt);
+    if (day < today) throw new VisitRescheduleToPastError(day);
   }
 
   /** Started: notes required. Not started: on its own day only, notes optional (API ADR 0052). */

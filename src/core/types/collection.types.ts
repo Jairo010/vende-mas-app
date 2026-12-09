@@ -45,8 +45,13 @@ export interface PaymentPlan {
   firstDueDate: string | null;
 }
 
+/**
+ * Money collected: for one document (`receivableId`), or for the customer's debt (`customerId`),
+ * split across their open documents, the one due first first (API ADR 0053).
+ */
 export interface RegisterPaymentInput {
-  receivableId: string;
+  receivableId?: string;
+  customerId?: string;
   amount: number;
   method: PaymentMethod;
   reference?: string;

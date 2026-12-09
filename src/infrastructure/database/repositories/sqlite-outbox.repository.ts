@@ -1,4 +1,4 @@
-import { asc, count, eq, sql } from 'drizzle-orm';
+import { asc, count, eq, or, sql } from 'drizzle-orm';
 import { OrderMapper } from '@/application/mappers/order.mapper';
 import type { IOutboxPort } from '@/core/ports/sync.ports';
 import type { OutboxOperation, SyncEntityType, SyncError } from '@/core/types/sync.types';
@@ -117,8 +117,14 @@ export class SqliteOutboxRepository implements IOutboxPort {
       if (!row) return;
       tx.delete(outbox).where(eq(outbox.seq, seq)).run();
       if (row.entityType === 'PAYMENT' && row.action === 'CREATE') {
-        // The server never accepted it: give the money back to the installments.
-        SqliteOutboxRepository.revertPayment(tx, row.entityId);
+        // The server never accepted it: give the money back to the installments, on every
+        // document the collection paid (API ADR 0053).
+        const queued = tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(or(eq(payments.id, row.entityId), eq(payments.receiptId, row.entityId)))
+          .all();
+        for (const payment of queued) SqliteOutboxRepository.revertPayment(tx, payment.id);
         return;
       }
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);

@@ -1,39 +1,40 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { MessageCircle, ReceiptText } from 'lucide-react-native';
+import { ReceiptText } from 'lucide-react-native';
 import { usePayment } from '@/application/hooks/collections/use-payment';
+import { useReceiptPayments } from '@/application/hooks/collections/use-receipt-payments';
 import { useReceivable } from '@/application/hooks/collections/use-receivable';
-import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { usePhotoSource } from '@/application/hooks/files/use-photo-source';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
-import { notify } from '@/presentation/components/feedback/toast';
 import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
-import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { PAYMENT_METHOD_VISUALS } from '@/presentation/features/collections/payment-method-visuals';
-import { sharePaymentOnWhatsApp } from '@/presentation/features/collections/payment-receipt';
+import { CollectionSplitView } from '@/presentation/features/collections/collection-split-view';
 import { PaymentBalancesView } from '@/presentation/features/collections/payment-balances';
 import { ReceivableEntity } from '@/core/entities/receivable.entity';
 import { es } from '@/shared/i18n/es';
 import { formatDate, formatDateTime } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
+import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { useThemeColors } from '@/theme';
 
 const PHOTO_HEIGHT = 200;
 
-/** Receipt of a payment: what, how, which installments, and the WhatsApp receipt. */
+/**
+ * Receipt of a collection: what, how, and how it went to the documents or installments. The
+ * customer gets it by email and WhatsApp on their own once synced (API ADR 0048, 0053).
+ */
 export default function PaymentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colors = useThemeColors();
   const { payment, isLoading } = usePayment(id);
+  const { payments: parts } = useReceiptPayments(payment?.receiptId);
   const { receivable } = useReceivable(payment?.receivableId);
-  const { customer } = useCustomer(payment?.customerId);
   const photo = usePhotoSource(payment?.photoUrl ?? payment?.photoLocalUri);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(app)/collections'));
@@ -59,16 +60,16 @@ export default function PaymentDetailScreen() {
 
   const method = PAYMENT_METHOD_VISUALS[payment.method];
   const Icon = method.icon;
-  const balance = payment.balances?.receivableAfter ?? receivable?.balance ?? null;
   const pending = (receivable?.installments ?? []).filter(
     (installment) => ReceivableEntity.remainingOf(installment) > 0,
   );
-
-  const share = () => {
-    sharePaymentOnWhatsApp(payment, balance, customer?.phone, pending).catch((error: unknown) =>
-      notify.error(error),
-    );
-  };
+  // Several documents in one collection (API ADR 0053): the receipt shows all of them.
+  const several = parts.length > 1;
+  const total = several
+    ? fromCents(parts.reduce((sum, part) => sum + toCents(part.amount), 0))
+    : payment.amount;
+  const first = parts[0];
+  const last = parts[parts.length - 1];
 
   return (
     <View className="flex-1 bg-background">
@@ -82,9 +83,7 @@ export default function PaymentDetailScreen() {
           <View className="h-12 w-12 items-center justify-center rounded-2xl bg-muted">
             <Icon size={22} color={colors.foreground} />
           </View>
-          <Text className="text-3xl font-bold text-foreground">
-            {formatCurrency(payment.amount)}
-          </Text>
+          <Text className="text-3xl font-bold text-foreground">{formatCurrency(total)}</Text>
           <Text className="text-sm text-muted-foreground">
             {method.label} · {formatDateTime(payment.paidAt)}
           </Text>
@@ -102,7 +101,11 @@ export default function PaymentDetailScreen() {
           <DetailRow label={es.collections.receipt.customer} value={payment.customerName} />
           <DetailRow
             label={es.collections.receipt.document}
-            value={payment.documentNumber || es.collections.pendingNumber}
+            value={
+              several
+                ? es.collections.balances.documents(parts.length)
+                : payment.documentNumber || es.collections.pendingNumber
+            }
           />
           {payment.reference ? (
             <DetailRow label={es.collections.receipt.reference} value={payment.reference} />
@@ -123,14 +126,29 @@ export default function PaymentDetailScreen() {
           <Text className="text-sm font-semibold text-foreground">
             {es.collections.balances.title}
           </Text>
-          <PaymentBalancesView
-            amount={payment.amount}
-            balances={payment.balances}
-            allocations={payment.allocations}
-          />
+          {several ? (
+            <CollectionSplitView
+              rows={parts.map((part) => ({
+                key: part.id,
+                label: part.documentNumber || es.collections.pendingNumber,
+                before: part.balances?.receivableBefore ?? part.amount,
+                amount: part.amount,
+                after: part.balances?.receivableAfter ?? 0,
+              }))}
+              total={total}
+              customerBefore={first?.balances?.customerBefore ?? null}
+              customerAfter={last?.balances?.customerAfter ?? null}
+            />
+          ) : (
+            <PaymentBalancesView
+              amount={payment.amount}
+              balances={payment.balances}
+              allocations={payment.allocations}
+            />
+          )}
         </Card>
 
-        {receivable ? (
+        {receivable && !several ? (
           <Card className="gap-1 p-4">
             <Text className="text-sm font-semibold text-foreground">
               {es.collections.balances.pendingTitle}
@@ -166,17 +184,6 @@ export default function PaymentDetailScreen() {
           />
         ) : null}
       </ScrollView>
-
-      <StickyFooter>
-        <Button
-          testID="payment-share-whatsapp"
-          variant="secondary"
-          leftIcon={<MessageCircle size={18} color={colors.secondaryForeground} />}
-          onPress={share}
-        >
-          {es.collections.shareReceipt}
-        </Button>
-      </StickyFooter>
     </View>
   );
 }

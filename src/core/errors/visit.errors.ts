@@ -81,6 +81,17 @@ export class VisitNotForTodayError extends DomainError {
   }
 }
 
+/** Moved to today or later, never to a day already gone (API ADR 0054). */
+export class VisitRescheduleToPastError extends DomainError {
+  public readonly code = 'VISIT_RESCHEDULE_TO_PAST';
+
+  constructor(day: string) {
+    super('No puedes reprogramar a un día que ya pasó: elige hoy o una fecha futura', 422, {
+      day,
+    });
+  }
+}
+
 /** "No le interesa" deactivates the customer: the seller says why (API ADR 0048). */
 export class VisitLostReasonRequiredError extends DomainError {
   public readonly code = 'VISIT_LOST_REASON_REQUIRED';

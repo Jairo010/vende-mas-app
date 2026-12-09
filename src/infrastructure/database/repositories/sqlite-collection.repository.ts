@@ -20,6 +20,11 @@ import {
   type RegisterPaymentInput,
 } from '@/core/types/collection.types';
 import {
+  splitCollection,
+  totalDebt,
+  type CollectionPart,
+} from '@/core/value-objects/collection-split';
+import {
   allocatePayment,
   fromCents,
   isValidAmount,
@@ -140,12 +145,39 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     };
   }
 
+  public async findReceiptPayments(receiptId: string): Promise<PaymentEntity[]> {
+    const rows = this.ctx
+      .db()
+      .select({
+        payment: payments,
+        customerName: customers.tradeName,
+        documentNumber: receivables.documentNumber,
+      })
+      .from(payments)
+      .leftJoin(customers, eq(customers.id, payments.customerId))
+      .leftJoin(receivables, eq(receivables.id, payments.receivableId))
+      .where(or(eq(payments.receiptId, receiptId), eq(payments.id, receiptId)))
+      .all()
+      .map((row) =>
+        CollectionRowMapper.toPayment(row.payment, row.customerName, row.documentNumber),
+      )
+      .filter((payment) => payment.receiptId === receiptId);
+    // In the order the money was applied: the customer's debt only goes down.
+    return rows.sort(
+      (a, b) => (b.balances?.customerBefore ?? 0) - (a.balances?.customerBefore ?? 0),
+    );
+  }
+
+  /**
+   * Applies the money now and queues one PAYMENT CREATE. One document (`receivableId`), or the
+   * customer's debt (`customerId`): split the one due first first, one payment per document,
+   * all in one collection with one receipt (API ADR 0053). Returns the first payment.
+   */
   public async registerPayment(
     input: RegisterPaymentInput,
     actor: ActorContext,
   ): Promise<PaymentEntity> {
     SqliteCollectionRepository.validate(input);
-    const id = this.ctx.newId();
     const photoId = input.photoLocalUri ? this.ctx.newId() : null;
     const now = this.ctx.now();
     const nowIso = now.toISOString();
@@ -155,69 +187,71 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     const checkDate = input.method === 'CHECK' ? (input.checkDate ?? null) : null;
 
     return this.ctx.db().transaction((tx) => {
-      const receivable = this.load(tx, input.receivableId);
-      if (!receivable) throw new ReceivableNotFoundError();
-      if (!receivable.isOpen()) throw new ReceivableNotOpenError();
-      if (toCents(input.amount) > toCents(receivable.balance)) {
-        throw new PaymentExceedsBalanceError(money(receivable.balance));
-      }
+      const parts = this.partsOf(tx, input);
+      const customerId = parts[0]!.receivable.customerId;
+      const single = Boolean(input.receivableId);
+      const ids = parts.map(() => this.ctx.newId());
+      const receiptId = single ? ids[0]! : this.ctx.newId();
 
-      // Balances before the payment (API ADR 0044): the document and the customer's whole debt.
-      const customerBeforeCents = this.openReceivablesOf(tx, receivable.customerId).reduce(
+      // The customer's whole debt before (API ADR 0044), going down document by document.
+      let customerCents = this.openReceivablesOf(tx, customerId).reduce(
         (sum, item) => sum + toCents(item.balance),
         0,
       );
-      const balances = {
-        receivableBefore: receivable.balance,
-        receivableAfter: fromCents(toCents(receivable.balance) - toCents(input.amount)),
-        customerBefore: fromCents(customerBeforeCents),
-        customerAfter: fromCents(Math.max(0, customerBeforeCents - toCents(input.amount))),
-      };
+      parts.forEach(({ receivable, amount }, index) => {
+        const amountCents = toCents(amount);
+        const balances = {
+          receivableBefore: receivable.balance,
+          receivableAfter: fromCents(toCents(receivable.balance) - amountCents),
+          customerBefore: fromCents(customerCents),
+          customerAfter: fromCents(Math.max(0, customerCents - amountCents)),
+        };
+        customerCents = Math.max(0, customerCents - amountCents);
 
-      // Same rule as the server: oldest installment first.
-      const { installments, allocations } = allocatePayment(receivable.installments, input.amount);
-      for (const installment of installments) {
-        tx.update(receivableInstallments)
-          .set({ paidAmount: installment.paidAmount, status: installment.status })
-          .where(eq(receivableInstallments.id, installment.id))
+        // Same rule as the server: oldest installment first.
+        const { installments, allocations } = allocatePayment(receivable.installments, amount);
+        for (const installment of installments) {
+          tx.update(receivableInstallments)
+            .set({ paidAmount: installment.paidAmount, status: installment.status })
+            .where(eq(receivableInstallments.id, installment.id))
+            .run();
+        }
+        const paidAmount = fromCents(toCents(receivable.paidAmount) + amountCents);
+        const settled = amountCents === toCents(receivable.balance);
+        tx.update(receivables)
+          .set({ paidAmount, status: settled ? 'PAID' : receivable.status, updatedAt: nowIso })
+          .where(eq(receivables.id, receivable.id))
           .run();
-      }
-      const paidAmount = fromCents(toCents(receivable.paidAmount) + toCents(input.amount));
-      const settled = toCents(input.amount) === toCents(receivable.balance);
-      tx.update(receivables)
-        .set({ paidAmount, status: settled ? 'PAID' : receivable.status, updatedAt: nowIso })
-        .where(eq(receivables.id, receivable.id))
-        .run();
 
-      tx.insert(payments)
-        .values({
-          id,
-          receivableId: receivable.id,
-          customerId: receivable.customerId,
-          sellerId: actor.userId,
-          visitId: input.visitId ?? null,
-          amount: input.amount,
-          method: input.method,
-          reference: reference ?? null,
-          bankName: bankName ?? null,
-          checkDate,
-          photoLocalUri: input.photoLocalUri ?? null,
-          notes: notes ?? null,
-          paidAt: nowIso,
-          allocations,
-          balances,
-          syncStatus: 'PENDING',
-          createdAt: nowIso,
-        })
-        .run();
+        tx.insert(payments)
+          .values({
+            id: ids[index]!,
+            receiptId,
+            receivableId: receivable.id,
+            customerId,
+            sellerId: actor.userId,
+            visitId: input.visitId ?? null,
+            amount,
+            method: input.method,
+            reference: reference ?? null,
+            bankName: bankName ?? null,
+            checkDate,
+            photoLocalUri: input.photoLocalUri ?? null,
+            notes: notes ?? null,
+            paidAt: nowIso,
+            allocations,
+            balances,
+            syncStatus: 'PENDING',
+            createdAt: nowIso,
+          })
+          .run();
+      });
 
       if (photoId && input.photoLocalUri) {
         registerPendingPhoto(tx, photoId, input.photoLocalUri, nowIso);
       }
 
-      const payload: RegisterPaymentRequestDto = {
-        id,
-        receivableId: receivable.id,
+      const common = {
         amount: input.amount,
         method: input.method,
         reference,
@@ -227,12 +261,26 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
         visitId: input.visitId,
         paidAt: toZonedIsoString(now),
       };
+      // One document: the same operation as always. Several: the split this phone made.
+      const payload: RegisterPaymentRequestDto = single
+        ? { id: receiptId, receivableId: parts[0]!.receivable.id, ...common }
+        : {
+            id: receiptId,
+            customerId,
+            receiptId,
+            parts: parts.map(({ receivable, amount }, index) => ({
+              id: ids[index]!,
+              receivableId: receivable.id,
+              amount,
+            })),
+            ...common,
+          };
       enqueueOperation(
         tx,
         {
-          idempotencyKey: buildIdempotencyKey('PAYMENT', 'CREATE', id, this.ctx.newId()),
+          idempotencyKey: buildIdempotencyKey('PAYMENT', 'CREATE', receiptId, this.ctx.newId()),
           entityType: 'PAYMENT',
-          entityId: id,
+          entityId: receiptId,
           action: 'CREATE',
           payload: compactPayload(payload),
           clientTimestamp: toZonedIsoString(now),
@@ -248,15 +296,34 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
         })
         .from(payments)
         .leftJoin(customers, eq(customers.id, payments.customerId))
-        .where(eq(payments.id, id))
+        .where(eq(payments.id, ids[0]!))
         .get();
       if (!row) throw new ReceivableNotFoundError();
       return CollectionRowMapper.toPayment(
         row.payment,
         row.customerName,
-        receivable.documentNumber,
+        parts[0]!.receivable.documentNumber,
       );
     });
+  }
+
+  /** Where the money goes: the document chosen, or the customer's documents due first first. */
+  private partsOf(db: DbExecutor, input: RegisterPaymentInput): CollectionPart[] {
+    if (input.receivableId) {
+      const receivable = this.load(db, input.receivableId);
+      if (!receivable) throw new ReceivableNotFoundError();
+      if (!receivable.isOpen()) throw new ReceivableNotOpenError();
+      if (toCents(input.amount) > toCents(receivable.balance)) {
+        throw new PaymentExceedsBalanceError(money(receivable.balance));
+      }
+      return [{ receivable, amount: input.amount }];
+    }
+    if (!input.customerId) throw new InvalidPaymentError('Elige el documento o el cliente');
+    const open = this.openReceivablesOf(db, input.customerId);
+    if (open.length === 0) throw new ReceivableNotOpenError();
+    const debt = totalDebt(open);
+    if (toCents(input.amount) > toCents(debt)) throw new PaymentExceedsBalanceError(money(debt));
+    return splitCollection(open, input.amount);
   }
 
   public async getSettings(): Promise<CollectionsSettings> {

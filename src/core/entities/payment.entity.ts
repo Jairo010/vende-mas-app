@@ -15,6 +15,8 @@ export interface PaymentBalances {
 
 export interface PaymentProps {
   id: string;
+  /** The collection it belongs to: one per document it settled share it (API ADR 0053). */
+  receiptId: string;
   receivableId: string;
   customerId: string;
   customerName: string | null;
@@ -39,6 +41,7 @@ export interface PaymentProps {
 /** Money collected by the seller (cash, transfer, deposit, check or card). */
 export class PaymentEntity {
   public readonly id: string;
+  public readonly receiptId: string;
   public readonly receivableId: string;
   public readonly customerId: string;
   public readonly customerName: string | null;
@@ -60,6 +63,7 @@ export class PaymentEntity {
 
   constructor(props: PaymentProps) {
     this.id = props.id;
+    this.receiptId = props.receiptId;
     this.receivableId = props.receivableId;
     this.customerId = props.customerId;
     this.customerName = props.customerName;

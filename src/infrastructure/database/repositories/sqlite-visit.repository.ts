@@ -322,7 +322,7 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
     return this.ctx.db().transaction((tx) => {
       const visit = this.loadOrThrow(tx, id);
-      visit.assertCanReschedule();
+      visit.assertCanRescheduleTo(scheduledAt, todayKey(now), toDateKey);
 
       tx.update(visits)
         .set({

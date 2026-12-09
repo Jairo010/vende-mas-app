@@ -6,3 +6,4 @@ export * from './use-payments';
 export * from './use-register-payment';
 export * from './use-collections-settings';
 export * from './use-payment';
+export * from './use-receipt-payments';

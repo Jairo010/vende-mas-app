@@ -82,6 +82,7 @@ export class CollectionRowMapper {
   ): PaymentEntity {
     return PaymentEntity.create({
       id: row.id,
+      receiptId: row.receiptId ?? row.id,
       receivableId: row.receivableId,
       customerId: row.customerId,
       customerName,
@@ -107,6 +108,7 @@ export class CollectionRowMapper {
   static toPaymentColumns(entity: PaymentEntity, createdAt: string): PaymentInsert {
     return {
       id: entity.id,
+      receiptId: entity.receiptId,
       receivableId: entity.receivableId,
       customerId: entity.customerId,
       sellerId: entity.sellerId,

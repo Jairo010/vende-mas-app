@@ -322,6 +322,8 @@ export const payments = sqliteTable(
   'payments',
   {
     id: text('id').primaryKey(),
+    /** The collection it belongs to (API ADR 0053); older rows: their own id. */
+    receiptId: text('receipt_id'),
     receivableId: text('receivable_id').notNull(),
     customerId: text('customer_id').notNull(),
     sellerId: text('seller_id').notNull(),
@@ -361,6 +363,7 @@ export const payments = sqliteTable(
     index('payments_receivable_id_idx').on(table.receivableId),
     index('payments_visit_id_idx').on(table.visitId),
     index('payments_paid_at_idx').on(table.paidAt),
+    index('payments_receipt_id_idx').on(table.receiptId),
   ],
 );
 

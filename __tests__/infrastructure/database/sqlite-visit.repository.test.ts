@@ -12,6 +12,7 @@ import {
   VisitNotesRequiredError,
   VisitNotForTodayError,
   VisitLostReasonRequiredError,
+  VisitRescheduleToPastError,
 } from '@/core/errors/visit.errors';
 import { createTestContext, createTestDatabase } from '../../helpers/test-database';
 import { insertCustomer, SELLER } from '../../helpers/fixtures';
@@ -269,6 +270,23 @@ describe('SqliteVisitRepository', () => {
     // The store photo is mirrored locally (the server replaces it with the visit photo)
     const prospect = db.select().from(customers).where(eq(customers.id, 'prospect-1')).get();
     expect(prospect?.storePhotoLocalUri).toBe('file:///documents/pending-photos/p.jpg');
+  });
+
+  it('never reschedules to a day already gone, even offline (API ADR 0054)', async () => {
+    const visit = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-20T15:00:00.000Z' },
+      SELLER,
+    );
+
+    await expect(
+      repository.reschedule(visit.id, { scheduledAt: '2026-10-13T15:00:00.000Z' }),
+    ).rejects.toBeInstanceOf(VisitRescheduleToPastError);
+    // Today (Ecuador) and an earlier day still to come are fine.
+    await repository.reschedule(visit.id, { scheduledAt: '2026-10-17T15:00:00.000Z' });
+    const today = await repository.reschedule(visit.id, {
+      scheduledAt: '2026-10-14T22:00:00.000Z',
+    });
+    expect(today.scheduledAt).toBe('2026-10-14T22:00:00.000Z');
   });
 
   it('reschedules and cancels with unique / deterministic idempotency keys', async () => {

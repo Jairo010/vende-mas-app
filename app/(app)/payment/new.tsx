@@ -10,13 +10,14 @@ import { useStorePhotoCapture } from '@/application/hooks/device/use-store-photo
 import { useVisit } from '@/application/hooks/visits/use-visit';
 import type { PaymentFormData } from '@/application/schemas/payment.schema';
 import type { ReceivableEntity } from '@/core/entities/receivable.entity';
+import { splitCollection, type CollectionPart } from '@/core/value-objects/collection-split';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
-import { PaymentForm } from '@/presentation/features/collections/payment-form';
+import { PaymentForm, type PaymentTarget } from '@/presentation/features/collections/payment-form';
 import { es } from '@/shared/i18n/es';
 import { zonedInstant } from '@/shared/utils/date';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
@@ -32,8 +33,9 @@ type NewPaymentParams = {
 const CHECK_DATE_TIME = '12:00';
 
 /**
- * Registers money collected from a customer (offline): choose the document, the amount and
- * the method. Inside a collection visit it also suggests the visit outcome.
+ * Registers money collected from a customer (offline): for all their documents, the one due
+ * first first (API ADR 0053), or for one chosen; the amount and the method. Inside a collection
+ * visit it also suggests the visit outcome.
  */
 export default function NewPaymentScreen() {
   const router = useRouter();
@@ -52,6 +54,9 @@ export default function NewPaymentScreen() {
   const updateVisitDraft = useVisitDraftStore((state) => state.updateDraft);
 
   const [selectedId, setSelectedId] = useState<string | null>(params.receivableId ?? null);
+  // Opened from one document: that one. Otherwise the customer's whole debt.
+  const [target, setTarget] = useState<PaymentTarget>(params.receivableId ? 'ONE' : 'ALL');
+  const all = target === 'ALL' && receivables.length > 1;
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const photoRef = useRef<string | null>(null);
   const savedRef = useRef(false);
@@ -91,13 +96,22 @@ export default function NewPaymentScreen() {
     }
   };
 
+  /** Where the money goes: split across the documents, or the one chosen. */
+  const partsOf = (amount: number): CollectionPart[] => {
+    if (all) return splitCollection(receivables, amount);
+    const selected = receivables.find((item) => item.id === receivableId);
+    return selected ? [{ receivable: selected, amount }] : [];
+  };
+
   /** Outcome of a collection visit from what is still overdue after this payment. */
   const suggestVisitOutcome = (amount: number) => {
     if (!visit || visit.type !== 'COLLECTION' || !visit.canComplete()) return;
     if (useVisitDraftStore.getState().drafts[visit.id]?.outcome) return;
-    const selected = receivables.find((item) => item.id === receivableId);
     const overdueBefore = receivables.reduce((sum, item) => sum + toCents(overdueOf(item)), 0);
-    const covered = Math.min(toCents(amount), selected ? toCents(overdueOf(selected)) : 0);
+    const covered = partsOf(amount).reduce(
+      (sum, part) => sum + Math.min(toCents(part.amount), toCents(overdueOf(part.receivable))),
+      0,
+    );
     updateVisitDraft(visit.id, {
       outcome: fromCents(overdueBefore - covered) <= 0 ? 'COLLECTED' : 'PARTIALLY_COLLECTED',
     });
@@ -106,7 +120,7 @@ export default function NewPaymentScreen() {
   const submit = async (data: PaymentFormData & { amountValue: number }) => {
     try {
       const payment = await registerPayment({
-        receivableId,
+        ...(all ? { customerId: params.customerId } : { receivableId }),
         amount: data.amountValue,
         method: data.method,
         reference: data.reference || undefined,
@@ -150,6 +164,8 @@ export default function NewPaymentScreen() {
           <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
             <PaymentForm
               receivables={receivables}
+              target={target}
+              onChangeTarget={setTarget}
               receivableId={receivableId}
               onChangeReceivable={setSelectedId}
               overdueOf={overdueOf}

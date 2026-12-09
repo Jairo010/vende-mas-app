@@ -795,6 +795,12 @@ export const es = {
     },
     register: 'Registrar cobro',
     form: {
+      /** Who the money is for (API ADR 0053). */
+      target: {
+        ALL: 'Todas las facturas',
+        ONE: 'Una factura',
+      },
+      allHint: 'Se paga primero la que vence antes; lo que sobra pasa a la siguiente.',
       document: 'Documento a pagar',
       amount: 'Monto',
       amountPlaceholder: '0.00',
@@ -821,6 +827,7 @@ export const es = {
       submit: 'Registrar cobro',
       remaining: 'Saldo después del cobro',
       preview: 'Así queda con este abono',
+      remainingDebt: 'Deuda después del cobro',
     },
     /** Balance before → payment → balance after (API ADR 0044). */
     balances: {
@@ -839,6 +846,9 @@ export const es = {
       pendingTitle: 'Cuotas por pagar',
       dueOn: (date: string) => `Vence el ${date}`,
       allPaid: 'Esta factura quedó pagada.',
+      /** One collection across several documents (API ADR 0053). */
+      documents: (count: number) => `${count} documentos`,
+      byDocument: 'Por documento',
     },
     registered: 'Cobro registrado',
     paymentsOfVisit: 'Cobros de esta visita',
@@ -854,23 +864,11 @@ export const es = {
     total: 'Total cobrado',
     byMethod: 'Por forma de pago',
     count: 'cobros',
-    shareReceipt: 'Enviar recibo por WhatsApp',
     receipt: {
       title: 'RECIBO DE COBRO',
       customer: 'Cliente',
       document: 'Documento',
-      amount: 'Monto',
-      method: 'Forma de pago',
       reference: 'Referencia',
-      date: 'Fecha',
-      installments: 'Cuotas pagadas',
-      balance: 'Saldo pendiente',
-      balanceBefore: 'Saldo anterior',
-      paid: 'Abono',
-      balanceAfter: 'Saldo actual',
-      customerDebt: 'Deuda total',
-      pending: 'Por pagar',
-      footer: 'Gracias por su pago.',
     },
     overdueBlock: {
       title: 'Cliente con saldo vencido',

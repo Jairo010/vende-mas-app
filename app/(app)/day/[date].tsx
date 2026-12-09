@@ -1,61 +1,70 @@
-import { useMemo, useState } from 'react';
-import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { useMemo, type ReactNode } from 'react';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays, Plus, Route } from 'lucide-react-native';
+import { CalendarCheck, CalendarDays, ListChecks, Plus, Route } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
-import { isPendingForRoute } from '@/application/route/route-plan';
+import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
+import { useZones } from '@/application/hooks/customers/use-zones';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
-import { useCheckInVisit } from '@/application/hooks/visits/use-check-in-visit';
 import { useVisitInProgress } from '@/application/hooks/visits/use-visit-in-progress';
 import { useVisits } from '@/application/hooks/visits/use-visits';
 import type { VisitEntity } from '@/core/entities/visit.entity';
-import type { VisitType } from '@/core/types/visit.types';
-import { VisitAlreadyInProgressError } from '@/core/errors/visit.errors';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
-import { Button } from '@/presentation/components/ui/button';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
-import { notify } from '@/presentation/components/feedback/toast';
+import { Button } from '@/presentation/components/ui/button';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { FloatingActionButton } from '@/presentation/components/ui/floating-action-button';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
-import { groupVisitsByType } from '@/presentation/features/agenda/agenda-groups';
 import { AgendaSummary } from '@/presentation/features/agenda/agenda-summary';
-import { AgendaTypeGroup } from '@/presentation/features/agenda/agenda-type-group';
-import { VisitCard } from '@/presentation/features/visits/visit-card';
+import { DayTaskCard } from '@/presentation/features/agenda/day-task-card';
+import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
 import { VisitInProgressBanner } from '@/presentation/features/visits/visit-in-progress-banner';
 import { useNow } from '@/shared/hooks/use-now';
 import { es } from '@/shared/i18n/es';
 import { dayRange, formatDayLabel, toDateKey, todayKey } from '@/shared/utils/date';
+import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
 
-/** A day with this many visits or fewer shows them all at once, with no group to open. */
-const FEW_VISITS = 5;
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <View className="gap-2">
+      <Text className="text-sm font-bold uppercase text-muted-foreground">
+        {title} ({count})
+      </Text>
+      {children}
+    </View>
+  );
+}
 
 /**
- * The user's tasks of one day: its summary, the visits grouped by type and, today, the optimal
- * route. Everything reads the device database (works offline).
+ * The user's tasks of one day in a single list: sales, collections and prospects, each with its
+ * store and place. The seller opens a task to act on it. Done ones stay struck through at the end
+ * and open from "Terminadas". Everything reads the device database (works offline).
  */
 export default function DayScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const router = useRouter();
   const colors = useThemeColors();
   const modules = useCompanyModules();
-  const now = useNow(60_000);
-  const today = todayKey(now);
-  const { user, canSeeLocationTracking } = useAuthSession();
-  const [startingId, setStartingId] = useState<string | null>(null);
-  // What the seller opened or closed by hand; the rest follows the size of the day.
-  const [toggledTypes, setToggledTypes] = useState<ReadonlyMap<VisitType, boolean>>(
-    () => new Map(),
-  );
+  const today = todayKey(useNow(60_000));
+  const { user } = useAuthSession();
+  const { zones } = useZones();
+  // A finished visit still asking for its next one is the only done task that opens (app ADR 0015).
+  const pendingFollowUpId = useVisitDraftStore((state) => state.pendingFollowUpId);
 
   const filter = useMemo(() => dayRange(date), [date]);
   const { visits, isLoading } = useVisits(filter);
   const { visit: inProgress } = useVisitInProgress();
   const { syncNow, isSyncing } = useSyncNow();
-  const { checkIn } = useCheckInVisit();
 
   const dayVisits = useMemo(
     () =>
@@ -64,51 +73,115 @@ export default function DayScreen() {
       ),
     [visits, date, user?.id],
   );
-  const summary = useMemo(() => countStatuses(dayVisits), [dayVisits]);
-  const groups = useMemo(() => groupVisitsByType(dayVisits), [dayVisits]);
-  // The optimal route covers today's own pending visits.
-  const hasRouteToday = date === today && dayVisits.some(isPendingForRoute);
-
-  // A busy day starts with its groups closed: the seller opens the type they work on.
-  const isExpanded = (type: VisitType) => toggledTypes.get(type) ?? dayVisits.length <= FEW_VISITS;
-
-  const toggleGroup = (type: VisitType) =>
-    setToggledTypes((current) => new Map(current).set(type, !isExpanded(type)));
+  const { sections, done } = useMemo(() => splitDayTasks(dayVisits, date), [dayVisits, date]);
+  const zoneNames = useMemo(() => new Map(zones.map((zone) => [zone.id, zone.name])), [zones]);
+  const zoneOf = (visit: VisitEntity) =>
+    visit.customer?.zoneId ? zoneNames.get(visit.customer.zoneId) : null;
+  const hasRoute = date === today && sections.length > 0 && modules.has('ROUTES');
 
   const openVisit = (visit: VisitEntity) =>
     router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } });
 
-  const canStartFromAgenda = (visit: VisitEntity) =>
-    visit.canStartOn(today, toDateKey) && (!inProgress || inProgress.id === visit.id);
+  const newVisit = () =>
+    router.push({ pathname: '/(app)/visit/new', params: { date: date < today ? today : date } });
 
-  const startVisit = async (visit: VisitEntity) => {
-    if (startingId) return;
-    if (inProgress && inProgress.id !== visit.id) {
-      notify.error(new VisitAlreadyInProgressError(inProgress.id));
-      return;
+  const content = (() => {
+    if (isLoading) {
+      return (
+        <View className="gap-3">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+        </View>
+      );
     }
-    setStartingId(visit.id);
-    try {
-      const { reading } = await checkIn(visit.id);
-      if (reading.ok || !canSeeLocationTracking) notify.success(es.visits.toasts.started);
-      else notify.warning(es.visits.toasts.started, es.visits.gps.failures[reading.reason]);
-      openVisit(visit);
-    } catch (error) {
-      notify.error(error);
-    } finally {
-      setStartingId(null);
+    if (dayVisits.length === 0) {
+      return (
+        <EmptyState
+          icon={<CalendarDays size={32} color={colors.mutedForeground} />}
+          title={es.agenda.emptyTitle}
+          description={es.agenda.emptyDescription}
+          actionLabel={date < today ? undefined : es.agenda.newVisit}
+          onActionPress={date < today ? undefined : newVisit}
+        />
+      );
     }
-  };
+    return (
+      <>
+        <AgendaSummary summary={countStatuses(dayVisits)} />
 
-  const newVisit = () => {
-    router.push({
-      pathname: '/(app)/visit/new',
-      params: { date: date < today ? today : date },
-    });
-  };
+        {hasRoute || done.length > 0 ? (
+          <View className="flex-row gap-2">
+            {hasRoute ? (
+              <Button
+                testID="day-optimal-route"
+                className="flex-1"
+                leftIcon={<Route size={16} color={colors.primaryForeground} />}
+                onPress={() => router.push('/(app)/route')}
+              >
+                {es.agenda.optimalRoute}
+              </Button>
+            ) : null}
+            {done.length > 0 ? (
+              <Button
+                testID="day-view-done"
+                variant="outline"
+                className="flex-1"
+                leftIcon={<ListChecks size={16} color={colors.foreground} />}
+                onPress={() => router.push({ pathname: '/(app)/history', params: { date } })}
+              >
+                {es.agenda.viewDone(done.length)}
+              </Button>
+            ) : null}
+          </View>
+        ) : null}
+
+        {sections.length === 0 ? (
+          <View className="flex-row items-center rounded-2xl border border-border bg-card p-4">
+            <CalendarCheck size={20} color={colors.success} />
+            <Text className="ml-3 flex-1 text-sm font-semibold text-foreground">
+              {es.agenda.allDone}
+            </Text>
+          </View>
+        ) : null}
+
+        {sections.map((section) => (
+          <Section
+            key={section.type}
+            title={es.agenda.sections[section.type]}
+            count={section.visits.length}
+          >
+            {section.visits.map((visit) => (
+              <DayTaskCard
+                key={visit.id}
+                visit={visit}
+                zoneName={zoneOf(visit)}
+                onPress={openVisit}
+              />
+            ))}
+          </Section>
+        ))}
+
+        {done.length > 0 ? (
+          <Section title={es.agenda.doneSection} count={done.length}>
+            <Text className="text-xs text-muted-foreground">{es.agenda.doneHint}</Text>
+            {done.map((visit) => (
+              <DayTaskCard
+                key={visit.id}
+                visit={visit}
+                zoneName={zoneOf(visit)}
+                onPress={visit.id === pendingFollowUpId ? openVisit : undefined}
+              />
+            ))}
+          </Section>
+        ) : null}
+      </>
+    );
+  })();
 
   return (
     <View className="flex-1 bg-background">
+      {/* The date is always on screen, so the seller never works on the wrong day. */}
       <ScreenHeader
         title={formatDayLabel(date)}
         subtitle={date === today ? es.agenda.dayCard.today : undefined}
@@ -117,79 +190,29 @@ export default function DayScreen() {
       <OfflineBanner />
       {inProgress ? <VisitInProgressBanner visit={inProgress} onPress={openVisit} /> : null}
 
-      <View className="flex-1">
-        {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
-          </View>
-        ) : (
-          <FlatList
-            data={groups}
-            keyExtractor={(group) => group.type}
-            contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1, paddingBottom: 96 }}
-            ListHeaderComponent={
-              <View className="gap-3">
-                <AgendaSummary summary={summary} />
-                {hasRouteToday && modules.has('ROUTES') ? (
-                  <Button
-                    testID="agenda-optimal-route"
-                    variant="outline"
-                    leftIcon={<Route size={16} color={colors.foreground} />}
-                    onPress={() => router.push('/(app)/route')}
-                  >
-                    {es.agenda.optimalRoute}
-                  </Button>
-                ) : null}
-              </View>
-            }
-            renderItem={({ item: group }) => (
-              <AgendaTypeGroup
-                group={group}
-                expanded={isExpanded(group.type)}
-                onToggle={toggleGroup}
-              >
-                {group.visits.map((visit) => (
-                  <VisitCard
-                    key={visit.id}
-                    visit={visit}
-                    showType={false}
-                    onPress={openVisit}
-                    onStart={canStartFromAgenda(visit) ? startVisit : undefined}
-                    isStarting={startingId === visit.id}
-                  />
-                ))}
-              </AgendaTypeGroup>
-            )}
-            refreshControl={
-              <RefreshControl
-                refreshing={isSyncing}
-                onRefresh={() => void syncNow()}
-                tintColor={colors.primary}
-                colors={[colors.primary]}
-                progressBackgroundColor={colors.card}
-              />
-            }
-            ListEmptyComponent={
-              <EmptyState
-                icon={<CalendarDays size={32} color={colors.mutedForeground} />}
-                title={es.agenda.emptyTitle}
-                description={es.agenda.emptyDescription}
-                actionLabel={es.agenda.newVisit}
-                onActionPress={newVisit}
-              />
-            }
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1, paddingBottom: 96 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isSyncing}
+            onRefresh={() => void syncNow()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+            progressBackgroundColor={colors.card}
           />
-        )}
-      </View>
+        }
+      >
+        {content}
+      </ScrollView>
 
-      <FloatingActionButton
-        testID="agenda-new-visit"
-        label={es.agenda.newVisit}
-        icon={<Plus size={22} color={colors.primaryForeground} />}
-        onPress={newVisit}
-      />
+      {date >= today ? (
+        <FloatingActionButton
+          testID="day-new-visit"
+          label={es.agenda.newVisit}
+          icon={<Plus size={22} color={colors.primaryForeground} />}
+          onPress={newVisit}
+        />
+      ) : null}
     </View>
   );
 }

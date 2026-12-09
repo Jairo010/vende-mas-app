@@ -33,6 +33,8 @@ export interface VisitCustomerSummary {
   latitude: number | null;
   longitude: number | null;
   storePhotoUrl: string | null;
+  /** Zone of the store: where it is when there is no address. */
+  zoneId?: string | null;
 }
 
 export interface VisitProps {

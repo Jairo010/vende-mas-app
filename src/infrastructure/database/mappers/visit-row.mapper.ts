@@ -40,6 +40,7 @@ function toCustomerSummary(row: CustomerRow | null): VisitCustomerSummary | null
     latitude: row.latitude,
     longitude: row.longitude,
     storePhotoUrl: row.storePhotoUrl ?? row.storePhotoLocalUri,
+    zoneId: row.zoneId,
   };
 }
 

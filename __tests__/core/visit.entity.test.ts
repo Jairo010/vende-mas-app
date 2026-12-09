@@ -54,13 +54,30 @@ describe('VisitEntity day of the visit (API ADR 0048)', () => {
 });
 
 describe('VisitEntity come back later', () => {
-  it('needs a check-in and notes', () => {
+  const dayOf = (iso: string) => iso.slice(0, 10);
+
+  it('needs notes once started', () => {
     const inProgress = visit({ status: 'IN_PROGRESS' });
     expect(inProgress.canPostpone()).toBe(true);
-    expect(visit().canPostpone()).toBe(false);
-    expect(() => visit().assertCanPostpone('Está ocupado')).toThrow(VisitInvalidTransitionError);
-    expect(() => inProgress.assertCanPostpone('no')).toThrow(VisitNotesRequiredError);
-    expect(() => inProgress.assertCanPostpone('Está ocupado')).not.toThrow();
+    expect(() => inProgress.assertCanPostpone('no', '2026-10-14', dayOf)).toThrow(
+      VisitNotesRequiredError,
+    );
+    expect(() => inProgress.assertCanPostpone('Está ocupado', '2026-10-14', dayOf)).not.toThrow();
+    expect(() =>
+      visit({ status: 'COMPLETED' }).assertCanPostpone('Está ocupado', '2026-10-14', dayOf),
+    ).toThrow(VisitInvalidTransitionError);
+  });
+
+  it('can be left for later before starting, on its own day and once (API ADR 0052)', () => {
+    const scheduled = visit();
+    expect(scheduled.canLeaveForLaterOn('2026-10-14', dayOf)).toBe(true);
+    expect(scheduled.canLeaveForLaterOn('2026-10-15', dayOf)).toBe(false);
+    expect(() => scheduled.assertCanPostpone(undefined, '2026-10-14', dayOf)).not.toThrow();
+    expect(() => scheduled.assertCanPostpone(undefined, '2026-10-15', dayOf)).toThrow(
+      VisitNotForTodayError,
+    );
+    const later = visit({ postponedAt: '2026-10-14T16:00:00.000Z' });
+    expect(later.canLeaveForLaterOn('2026-10-14', dayOf)).toBe(false);
   });
 
   it('counts only on the local day it was asked, and only while it is open', () => {

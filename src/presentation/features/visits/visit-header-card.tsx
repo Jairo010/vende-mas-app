@@ -14,7 +14,7 @@ import { Badge } from '@/presentation/components/ui/badge';
 import { Card } from '@/presentation/components/ui/card';
 import { es } from '@/shared/i18n/es';
 import { formatVisitSchedule } from './visit-schedule';
-import { googleMapsPlaceUrl } from '@/shared/utils/maps-links';
+import { googleMapsDirectionsUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
 import { VISIT_STATUS_VISUALS, VISIT_TYPE_VISUALS } from './visit-visuals';
 
@@ -60,10 +60,13 @@ export function VisitHeaderCard({ visit, showSeller = false }: VisitHeaderCardPr
     if (customer?.phone) Linking.openURL(`tel:${customer.phone}`).catch(() => {});
   };
 
+  // Directions from where the seller is, in Google Maps (free, no key).
   const openMap = () => {
     if (customer?.latitude == null || customer.longitude == null) return;
-    const point = { latitude: customer.latitude, longitude: customer.longitude };
-    Linking.openURL(googleMapsPlaceUrl(point)).catch(() => {});
+    const url = googleMapsDirectionsUrl([
+      { latitude: customer.latitude, longitude: customer.longitude },
+    ]);
+    if (url) Linking.openURL(url).catch(() => {});
   };
 
   return (

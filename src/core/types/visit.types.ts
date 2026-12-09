@@ -185,8 +185,8 @@ export interface RescheduleVisitInput {
 }
 
 export interface PostponeVisitInput {
-  /** Why the seller must come back. */
-  notes: string;
+  /** Why the seller must come back: required once started, optional before. */
+  notes?: string;
   /** ISO instant the customer mentioned, if any: only a reminder. */
   returnAt?: string;
 }

@@ -266,7 +266,7 @@ export const es = {
       finish: 'Finalizar visita',
       reschedule: 'Reprogramar',
       cancel: 'Cancelar visita',
-      postpone: 'Cliente ocupado: volver más tarde',
+      later: 'Visitar más tarde',
       scheduleNext: 'Agendar próxima visita',
       takeOrder: 'Armar venta',
       completeBilling: 'Completar datos de facturación',
@@ -374,6 +374,7 @@ export const es = {
       confirm: 'Dejar para más tarde',
       badge: 'Volver más tarde',
       badgeAt: (time: string) => `Volver más tarde · ${time}`,
+      leftForLater: 'La dejaste para más tarde: va al final de tu ruta de hoy.',
     },
     cancel: {
       title: 'Cancelar visita',

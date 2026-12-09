@@ -100,7 +100,8 @@ export interface RescheduleVisitRequestDto {
 
 /** `POST /visits/:id/postpone` (sync: VISIT POSTPONE). */
 export interface PostponeVisitRequestDto {
-  notes: string;
+  /** Required for a visit in progress (API ADR 0052). */
+  notes?: string;
   returnAt?: string;
   postponedAt?: string;
 }

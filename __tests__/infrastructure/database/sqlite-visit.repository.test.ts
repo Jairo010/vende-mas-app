@@ -170,20 +170,41 @@ describe('SqliteVisitRepository', () => {
     expect(rows[1].idempotencyKey).not.toBe(rows[3].idempotencyKey);
   });
 
-  it('refuses to leave a visit for later without a check-in or notes, queueing nothing', async () => {
+  it('leaves a visit not started yet for later on its day, without notes (API ADR 0052)', async () => {
     const visit = await repository.schedule(
       { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
       SELLER,
     );
-    await expect(repository.postpone(visit.id, { notes: 'Está ocupado' })).rejects.toBeInstanceOf(
-      VisitInvalidTransitionError,
+
+    const later = await repository.postpone(visit.id, {});
+
+    expect(later.status).toBe('SCHEDULED');
+    expect(later.postponedAt).toBe('2026-10-14T14:00:00.000Z');
+    expect(outboxRows()[1]).toMatchObject({
+      action: 'POSTPONE',
+      payload: { postponedAt: '2026-10-14T09:00:00-05:00' },
+    });
+    expect(outboxRows()[1].payload).not.toHaveProperty('notes');
+  });
+
+  it('refuses to leave for later a visit of another day, or a started one without notes', async () => {
+    const tomorrow = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-15T15:00:00.000Z' },
+      SELLER,
+    );
+    await expect(repository.postpone(tomorrow.id, {})).rejects.toBeInstanceOf(
+      VisitNotForTodayError,
+    );
+    const visit = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
+      SELLER,
     );
     await repository.start(visit.id, {});
     await expect(repository.postpone(visit.id, { notes: 'no' })).rejects.toBeInstanceOf(
       VisitNotesRequiredError,
     );
 
-    expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE', 'START']);
+    expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE', 'SCHEDULE', 'START']);
   });
 
   it('stops being left for later once rescheduled', async () => {

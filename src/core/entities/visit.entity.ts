@@ -179,9 +179,22 @@ export class VisitEntity {
     return this.status === 'SCHEDULED';
   }
 
-  /** The customer is busy: it takes a check-in first, as proof the seller went. */
+  /** The customer is busy: back to pending after the check-in, with the reason (API ADR 0037). */
   public canPostpone(): boolean {
     return this.status === 'IN_PROGRESS';
+  }
+
+  /** Left for later on that local day: it goes last on that day's route. */
+  public isPostponedOn(day: string, dayOf: (instant: string) => string): boolean {
+    return this.postponedAt !== null && !this.isClosed() && dayOf(this.postponedAt) === day;
+  }
+
+  /**
+   * The seller chooses to go later, before starting (API ADR 0052): on the visit's own day, and
+   * not twice (it is already last).
+   */
+  public canLeaveForLaterOn(today: string, dayOf: (instant: string) => string): boolean {
+    return this.canStartOn(today, dayOf) && !this.isPostponedOn(today, dayOf);
   }
 
   public isClosed(): boolean {
@@ -261,7 +274,17 @@ export class VisitEntity {
     if (!this.canReschedule()) throw new VisitInvalidTransitionError(this.status, 'SCHEDULED');
   }
 
-  public assertCanPostpone(notes: string | null | undefined): void {
+  /** Started: notes required. Not started: on its own day only, notes optional (API ADR 0052). */
+  public assertCanPostpone(
+    notes: string | null | undefined,
+    today: string,
+    dayOf: (instant: string) => string,
+  ): void {
+    if (this.status === 'SCHEDULED') {
+      const day = dayOf(this.scheduledAt);
+      if (day !== today) throw new VisitNotForTodayError(day);
+      return;
+    }
     if (!this.canPostpone()) throw new VisitInvalidTransitionError(this.status, 'SCHEDULED');
     assertNotes(notes);
   }

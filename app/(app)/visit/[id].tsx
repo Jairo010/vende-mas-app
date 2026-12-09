@@ -319,7 +319,7 @@ export default function VisitScreen() {
   };
 
   // The draft stays: what the seller wrote or photographed is still there on coming back.
-  const postpone = async (notes: string, returnAt?: string) => {
+  const postpone = async (notes?: string, returnAt?: string) => {
     try {
       await postponeVisit({ id: visit.id, notes, returnAt });
       setOpenSheet(null);
@@ -410,6 +410,10 @@ export default function VisitScreen() {
                   : es.visits.day.notYet(formatDate(visit.scheduledAt))
               }
             />
+          ) : null}
+
+          {visit.status === 'SCHEDULED' && visit.isPostponedOn(today, toDateKey) ? (
+            <AlertBanner variant="info" message={es.visits.postpone.leftForLater} />
           ) : null}
 
           {visit.status === 'SCHEDULED' && visit.notes ? (
@@ -532,6 +536,17 @@ export default function VisitScreen() {
 
           {!visit.isClosed() && canManage ? (
             <View className="gap-2">
+              {isMine && visit.canLeaveForLaterOn(today, toDateKey) ? (
+                <Button
+                  testID="visit-leave-for-later"
+                  variant="outline"
+                  isLoading={isPostponing}
+                  leftIcon={<Hourglass size={16} color={colors.foreground} />}
+                  onPress={() => void postpone()}
+                >
+                  {es.visits.actions.later}
+                </Button>
+              ) : null}
               {visit.canReschedule() ? (
                 <Button
                   testID="visit-reschedule"
@@ -550,7 +565,7 @@ export default function VisitScreen() {
                   leftIcon={<Hourglass size={16} color={colors.foreground} />}
                   onPress={() => setOpenSheet('postpone')}
                 >
-                  {es.visits.actions.postpone}
+                  {es.visits.actions.later}
                 </Button>
               ) : null}
               {visit.canCancel() ? (

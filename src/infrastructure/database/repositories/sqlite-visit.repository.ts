@@ -386,9 +386,10 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
     return this.ctx.db().transaction((tx) => {
       const visit = this.loadOrThrow(tx, id);
-      visit.assertCanPostpone(input.notes);
+      visit.assertCanPostpone(input.notes, todayKey(now), toDateKey);
 
-      // The check-in stays in the trail on the server; these fields wait for the next one.
+      // The check-in stays in the trail on the server; these fields wait for the next one. A
+      // visit not started yet only gets its mark (its start fields are already empty).
       tx.update(visits)
         .set({
           status: 'SCHEDULED',
@@ -406,7 +407,7 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
         .run();
 
       const payload: PostponeVisitRequestDto = {
-        notes: input.notes,
+        notes: input.notes?.trim() || undefined,
         returnAt: returnAt ? toZonedIsoString(returnAt) : undefined,
         postponedAt: toZonedIsoString(now),
       };

@@ -16,7 +16,12 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
 };
 
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockNavigation = { isFocused: jest.fn(() => true) };
+
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useNavigation: () => mockNavigation,
+}));
 
 describe('useAppRouter (app ADR 0029)', () => {
   beforeEach(() => {
@@ -46,6 +51,17 @@ describe('useAppRouter (app ADR 0029)', () => {
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('ignores a slower second tap once the screen asking is no longer in front', async () => {
+    const { push } = await router();
+
+    push('/(app)/history');
+    jest.advanceTimersByTime(NAVIGATION_LOCK_MS * 2);
+    mockNavigation.isFocused.mockReturnValueOnce(false);
+    push('/(app)/history');
+
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 
   it('lets the next move through once the screen is in', async () => {

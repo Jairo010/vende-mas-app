@@ -1,16 +1,20 @@
 import { useMemo } from 'react';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 
 /**
  * Longer than a screen takes to slide in: a second tap before that is the same tap repeated
- * (app ADR 0029).
+ * (app ADR 0029). A slower second tap is caught by the screen no longer being in front.
  */
 export const NAVIGATION_LOCK_MS = 500;
 
 let lockedUntil = 0;
 
-/** Runs `go` unless another move ran a moment ago, anywhere in the app. */
-function once(go: () => void) {
+/**
+ * Runs `go` unless another move ran a moment ago, anywhere in the app, or the screen asking is
+ * no longer the one in front (the first tap already took the seller away from it).
+ */
+function once(inFront: () => boolean, go: () => void) {
+  if (!inFront()) return;
   const now = Date.now();
   if (now < lockedUntil) return;
   lockedUntil = now + NAVIGATION_LOCK_MS;
@@ -32,20 +36,23 @@ export function useAppRouter(): ReturnType<typeof useRouter> & {
   direct: ReturnType<typeof useRouter>;
 } {
   const router = useRouter();
-  return useMemo(
-    () => ({
+  const navigation = useNavigation();
+  return useMemo(() => {
+    const inFront = () => navigation.isFocused();
+    return {
       ...router,
       direct: router,
-      push: (...args: Parameters<typeof router.push>) => once(() => router.push(...args)),
+      push: (...args: Parameters<typeof router.push>) => once(inFront, () => router.push(...args)),
       navigate: (...args: Parameters<typeof router.navigate>) =>
-        once(() => router.navigate(...args)),
-      replace: (...args: Parameters<typeof router.replace>) => once(() => router.replace(...args)),
-      back: () => once(() => router.back()),
-      dismiss: (...args: Parameters<typeof router.dismiss>) => once(() => router.dismiss(...args)),
+        once(inFront, () => router.navigate(...args)),
+      replace: (...args: Parameters<typeof router.replace>) =>
+        once(inFront, () => router.replace(...args)),
+      back: () => once(inFront, () => router.back()),
+      dismiss: (...args: Parameters<typeof router.dismiss>) =>
+        once(inFront, () => router.dismiss(...args)),
       dismissTo: (...args: Parameters<typeof router.dismissTo>) =>
-        once(() => router.dismissTo(...args)),
-      dismissAll: () => once(() => router.dismissAll()),
-    }),
-    [router],
-  );
+        once(inFront, () => router.dismissTo(...args)),
+      dismissAll: () => once(inFront, () => router.dismissAll()),
+    };
+  }, [router, navigation]);
 }

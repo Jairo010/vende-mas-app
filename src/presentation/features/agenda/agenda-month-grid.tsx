@@ -24,6 +24,10 @@ const SLIDE_MS = 220;
 const DETAIL_WEEK_HEIGHT = 136;
 /** While pinching, the grid follows the fingers this much at most, as a hint of what comes. */
 const PINCH_HINT = 0.08;
+/** Narrower than this, "✓67% ✗33%" does not fit on one line. */
+const NARROW_CELL = 72;
+/** A cell shorter than this has no room for the day, its counts and its figures one under another. */
+const SHORT_CELL = 80;
 
 /** The month's full weeks, Monday to Sunday. */
 function weeksOf(month: MonthKey): DateKey[][] {
@@ -47,6 +51,8 @@ export interface AgendaMonthGridProps {
   onSwipe: (step: 1 | -1) => void;
   onZoom: (zoom: MonthZoom) => void;
   onPressDay: (date: DateKey) => void;
+  /** The day open beside the month (lying down), outlined. */
+  selectedDate?: DateKey | null;
 }
 
 /**
@@ -64,10 +70,12 @@ export function AgendaMonthGrid({
   onSwipe,
   onZoom,
   onPressDay,
+  selectedDate = null,
 }: AgendaMonthGridProps) {
   const weeks = useMemo(() => weeksOf(month), [month]);
   // Lying down, a day is wider than tall: its parts go side by side.
   const [wide, setWide] = useState(false);
+  const [narrow, setNarrow] = useState(false);
   const pinchScale = useSharedValue(1);
   const pinchStyle = useAnimatedStyle(() => ({ transform: [{ scale: pinchScale.value }] }));
 
@@ -115,6 +123,8 @@ export function AgendaMonthGrid({
           zoom={zoom}
           tasks={detail ? tasksByDay.get(date) : undefined}
           wide={wide && !detail}
+          selected={date === selectedDate}
+          narrow={narrow}
           onPress={onPressDay}
         />
       ))}
@@ -131,7 +141,11 @@ export function AgendaMonthGrid({
           className="flex-1"
           onLayout={({ nativeEvent }) => {
             const { width, height } = nativeEvent.layout;
-            setWide(width / 7 > height / weeks.length);
+            const cellWidth = width / 7;
+            const cellHeight = height / weeks.length;
+            // Lying down, cells are wider than tall; with the day panel open, short and square.
+            setWide(cellWidth >= cellHeight || cellHeight < SHORT_CELL);
+            setNarrow(cellWidth < NARROW_CELL);
           }}
         >
           {detail ? (

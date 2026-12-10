@@ -173,9 +173,9 @@ describe('month zoom (app ADR 0028)', () => {
 
     expect(screen.getByTestId('agenda-month-scroll')).toBeTruthy();
     expect(screen.getByText('Local a')).toBeTruthy();
-    expect(screen.getByText('Local d')).toBeTruthy();
-    expect(screen.queryByText('Local e')).toBeNull();
-    expect(screen.getByText('+2 más')).toBeTruthy();
+    expect(screen.getByText('Local c')).toBeTruthy();
+    expect(screen.queryByText('Local d')).toBeNull();
+    expect(screen.getByText('+3 más')).toBeTruthy();
   });
 });
 
@@ -264,5 +264,24 @@ describe('lying down (app ADR 0028)', () => {
       const older = require('@/shared/hooks/use-screen-orientation');
       expect(older.canRotateScreen()).toBe(false);
     });
+  });
+});
+
+describe('AgendaDayDetails of an empty day (app ADR 0028)', () => {
+  it('has nothing to open', async () => {
+    await render(
+      <AgendaDaySheet
+        date="2026-11-20"
+        today={TODAY}
+        summary={undefined}
+        visits={[]}
+        onClose={jest.fn()}
+        onOpenDay={jest.fn()}
+        onOpenVisit={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Sin tareas')).toBeTruthy();
+    expect(screen.queryByTestId('agenda-day-sheet-open')).toBeNull();
   });
 });

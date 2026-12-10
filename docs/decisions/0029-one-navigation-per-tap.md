@@ -16,8 +16,10 @@ delivered twice before the new screen covers the first one.
 - Every screen navigates through `useAppRouter` (`src/shared/hooks/use-app-router.ts`), Expo
   Router's router with one change: `push`, `navigate`, `replace`, `back`, `dismiss`,
   `dismissTo` and `dismissAll` are ignored for `NAVIGATION_LOCK_MS` (500 ms, longer than a screen
-  takes to slide in) after any of them ran, anywhere in the app. The first tap wins; the second
-  does nothing.
+  takes to slide in) after any of them ran, anywhere in the app, and always when the screen asking
+  is no longer the one in front (`navigation.isFocused()`): a slower second tap, or one that waited
+  while the phone was busy, lands on a screen the first tap already left. The first tap wins; the
+  second does nothing. Found on the emulator, where taps queue more than half a second apart.
 - A move the app makes right after another one, not on a tap (back and then replace after a
   prospect merges into a registered customer), uses `router.direct`, Expo Router's own.
 - The root layouts keep Expo Router's `useRouter`: their redirects (login, branch, a notification

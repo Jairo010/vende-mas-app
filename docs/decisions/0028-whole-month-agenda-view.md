@@ -42,7 +42,7 @@ from there.
 
 - **Zoom by levels, not by pixels.** Three levels of how much each day tells: *glance* (the day
   and one dot per kind of task, past days still tinted by how they went), *normal* (counts and
-  figures) and *detail* (also the day's stores, pending first and done struck through, up to four
+  figures) and *detail* (also the day's stores, pending first and done struck through, up to three
   and "+N más"; the weeks grow and the month scrolls). Pinching moves one level (the grid follows
   the fingers a little as a hint); the − and + buttons do the same for one hand. A light
   vibration marks each change, and the level is kept on the phone for the next time
@@ -55,7 +55,10 @@ from there.
   time (`useAppStore.monthLandscape`). Lying down there is one short bar on top (back, month,
   totals, zoom, rotate, "+") and, as there is neither room under the month nor height for a
   sheet, the day pressed opens in a panel beside the month, which narrows and stays in view; its
-  X closes it. Cells wider than tall put the day and its counts on one line. The layout follows
+  X closes it, and the day open is outlined in the month. The panel has no entering animation:
+  right after the screen turns it could stay unseen. Cells wider than tall, or short ones, put the
+  day and its counts on one line and the figures side by side; a cell too narrow for "✓67% ✗33%"
+  drops the "%" (the panel shows them in full). The layout follows
   the real window size, not the requested orientation.
 - **Older installs.** The orientation library is native: an APK built before it reports it
   missing, and the month stays upright without the rotate button instead of failing

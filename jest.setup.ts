@@ -78,6 +78,7 @@ jest.mock('expo-router', () => ({
     back: jest.fn(),
   }),
   useSegments: () => ['(auth)'],
+  useNavigation: () => ({ isFocused: () => true }),
   Link: 'Link',
 }));
 

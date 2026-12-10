@@ -73,13 +73,15 @@ export function AgendaDayDetails({
         <Text className="text-sm text-muted-foreground">{t.noTasks}</Text>
       )}
 
-      <Button
-        testID="agenda-day-sheet-open"
-        leftIcon={<Icon size={18} color={colors.primaryForeground} />}
-        onPress={() => onOpenDay(date)}
-      >
-        {label}
-      </Button>
+      {summary || listed > 0 ? (
+        <Button
+          testID="agenda-day-sheet-open"
+          leftIcon={<Icon size={18} color={colors.primaryForeground} />}
+          onPress={() => onOpenDay(date)}
+        >
+          {label}
+        </Button>
+      ) : null}
 
       {listed > 0 ? (
         <View className="gap-2">

@@ -1,5 +1,4 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import Animated, { SlideInRight } from 'react-native-reanimated';
 import { X } from 'lucide-react-native';
 import { es } from '@/shared/i18n/es';
 import { formatDayLabel } from '@/shared/utils/date';
@@ -8,7 +7,7 @@ import { AgendaDayDetails, type AgendaDayDetailsProps } from './agenda-day-sheet
 import { dayTense } from './day-summary';
 
 /** Wide enough for a task card, narrow enough to leave most of the month in view. */
-export const DAY_PANEL_WIDTH = 300;
+export const DAY_PANEL_WIDTH = 248;
 
 export interface AgendaDayPanelProps extends AgendaDayDetailsProps {
   onClose: () => void;
@@ -21,9 +20,9 @@ export interface AgendaDayPanelProps extends AgendaDayDetailsProps {
 export function AgendaDayPanel({ date, today, onClose, ...rest }: AgendaDayPanelProps) {
   const colors = useThemeColors();
   return (
-    <Animated.View
+    // No entering animation: right after the screen turns, it could stay unseen.
+    <View
       testID="agenda-day-panel"
-      entering={SlideInRight.duration(200)}
       className="border-l border-border bg-card"
       style={{ width: DAY_PANEL_WIDTH }}
     >
@@ -50,6 +49,6 @@ export function AgendaDayPanel({ date, today, onClose, ...rest }: AgendaDayPanel
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
         <AgendaDayDetails date={date} today={today} {...rest} />
       </ScrollView>
-    </Animated.View>
+    </View>
   );
 }

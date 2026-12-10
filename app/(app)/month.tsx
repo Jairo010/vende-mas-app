@@ -251,6 +251,8 @@ export default function MonthScreen() {
         Haptics.selectionAsync().catch(() => {});
         setSelected(date);
       }}
+      // Upright the sheet covers the month: only lying down is the day open beside it.
+      selectedDate={lying ? selected : null}
     />
   );
 

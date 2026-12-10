@@ -22,7 +22,7 @@ const TYPE_BG = {
 } as const;
 
 /** Stores listed in a cell when zoomed all the way in; the rest are counted. */
-const DETAIL_STORES = 4;
+const DETAIL_STORES = 3;
 
 /** The day's stores, pending ones first, done ones struck through. */
 function Stores({ tasks }: { tasks: readonly VisitEntity[] }) {
@@ -75,15 +75,33 @@ function Outcome({
   summary,
   tense,
   wide,
+  narrow,
 }: {
   summary: DaySummary;
   tense: DayTense;
   wide: boolean;
+  narrow: boolean;
 }) {
   if (tense === 'past') {
     if (!summary.results) return null;
+    if (wide) {
+      // One line; a narrow cell drops the "%" (the day's sheet or panel shows it in full).
+      const unit = narrow ? '' : '%';
+      return (
+        <View className="flex-row gap-x-1">
+          <Text className="text-[10px] font-bold text-success" numberOfLines={1}>
+            ✓{summary.results.success}
+            {unit}
+          </Text>
+          <Text className="text-[10px] font-bold text-destructive" numberOfLines={1}>
+            ✗{summary.results.failed}
+            {unit}
+          </Text>
+        </View>
+      );
+    }
     return (
-      <View className={wide ? 'flex-row gap-1.5' : ''}>
+      <View>
         <Text className="text-[10px] font-bold text-success" numberOfLines={1}>
           ✓{summary.results.success}%
         </Text>
@@ -143,6 +161,10 @@ export interface AgendaMonthCellProps {
   tasks?: readonly VisitEntity[];
   /** Wider than tall (lying down): the day and its counts share a line. */
   wide?: boolean;
+  /** The day shown in the panel beside the month. */
+  selected?: boolean;
+  /** Too narrow for both figures with their "%" on one line. */
+  narrow?: boolean;
   onPress: (date: DateKey) => void;
 }
 
@@ -158,6 +180,8 @@ export function AgendaMonthCell({
   zoom = 'normal',
   tasks = [],
   wide = false,
+  selected = false,
+  narrow = false,
   onPress,
 }: AgendaMonthCellProps) {
   const tense = dayTense(date, today);
@@ -169,14 +193,21 @@ export function AgendaMonthCell({
       testID={`agenda-month-cell-${date}`}
       accessibilityRole="button"
       accessibilityLabel={spokenLabel(date, summary, tense)}
+      accessibilityState={{ selected }}
       onPress={() => onPress(date)}
       className={`m-0.5 flex-1 overflow-hidden rounded-xl border p-1 active:opacity-70 ${
-        isToday ? 'border-2 border-primary' : 'border-border'
+        isToday
+          ? 'border-2 border-primary'
+          : selected
+            ? 'border-2 border-foreground'
+            : 'border-border'
       } ${toneOf(summary, tense)} ${outside ? 'opacity-40' : ''}`}
     >
-      <View className={wide ? 'flex-row items-center gap-1.5' : ''}>
+      <View className={wide ? 'flex-row flex-wrap items-center gap-x-1' : ''}>
         <View
-          className={`h-6 w-6 items-center justify-center rounded-full ${isToday ? 'bg-primary' : ''}`}
+          className={`${wide ? 'h-5 w-5' : 'h-6 w-6'} items-center justify-center rounded-full ${
+            isToday ? 'bg-primary' : ''
+          }`}
         >
           <Text
             className={`text-xs font-bold ${isToday ? 'text-primary-foreground' : 'text-foreground'}`}
@@ -188,14 +219,24 @@ export function AgendaMonthCell({
         {summary && zoom === 'glance' ? <Dots summary={summary} /> : null}
 
         {zoom !== 'glance' ? (
-          <View className={`${wide ? 'flex-1' : 'mt-0.5'} flex-row flex-wrap gap-x-1`}>
-            {types.map((type) => (
+          wide ? (
+            // Side by side with the day, wrapping as the cell allows.
+            types.map((type) => (
               <Text key={type} className={`text-[11px] font-bold ${TYPE_TEXT[type]}`}>
                 {summary!.byType[type]}
                 {t.letters[type]}
               </Text>
-            ))}
-          </View>
+            ))
+          ) : (
+            <View className="mt-0.5 flex-row flex-wrap gap-x-1">
+              {types.map((type) => (
+                <Text key={type} className={`text-[11px] font-bold ${TYPE_TEXT[type]}`}>
+                  {summary!.byType[type]}
+                  {t.letters[type]}
+                </Text>
+              ))}
+            </View>
+          )
         ) : null}
       </View>
 
@@ -203,7 +244,12 @@ export function AgendaMonthCell({
 
       {summary && zoom !== 'glance' ? (
         <View className="mt-auto pt-0.5">
-          <Outcome summary={summary} tense={tense} wide={wide} />
+          <Outcome
+            summary={summary}
+            tense={tense}
+            wide={wide || zoom === 'detail'}
+            narrow={narrow}
+          />
         </View>
       ) : null}
     </Pressable>

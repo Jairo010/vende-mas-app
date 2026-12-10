@@ -167,6 +167,11 @@ export const es = {
       title: 'Mes completo',
       open: 'Ver mes completo',
       pendingShort: (total: number) => `${total} pend.`,
+      moreStores: (total: number) => `+${total} más`,
+      zoomIn: 'Acercar',
+      zoomOut: 'Alejar',
+      zoomLevel: { glance: 'Vista general', normal: 'Vista normal', detail: 'Con locales' },
+      totals: 'Total del mes',
       sheet: {
         tense: { past: 'Día pasado', today: 'Hoy', future: 'Próximo día' },
         success: 'Éxito',

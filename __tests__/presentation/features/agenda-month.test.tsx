@@ -3,15 +3,26 @@ import { VisitEntity, type VisitProps } from '@/core/entities/visit.entity';
 import { AgendaDaySheet } from '@/presentation/features/agenda/agenda-day-sheet';
 import { AgendaMonthGrid } from '@/presentation/features/agenda/agenda-month-grid';
 import { summarizeItems, type DaySummary } from '@/presentation/features/agenda/day-summary';
+import { stepZoom, zoomFromPinch, type MonthZoom } from '@/presentation/features/agenda/month-zoom';
 
 jest.mock('react-native-gesture-handler', () => {
   const chain: Record<string, unknown> = {};
-  for (const name of ['runOnJS', 'activeOffsetX', 'failOffsetY', 'onEnd']) {
+  for (const name of [
+    'runOnJS',
+    'maxPointers',
+    'activeOffsetX',
+    'failOffsetY',
+    'onUpdate',
+    'onEnd',
+    'onFinalize',
+  ]) {
     chain[name] = () => chain;
   }
   return {
-    Gesture: { Pan: () => chain },
+    Gesture: { Pan: () => chain, Pinch: () => chain, Simultaneous: () => chain },
     GestureDetector: ({ children }: { children: unknown }) => children,
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    ScrollView: require('react-native').ScrollView,
   };
 });
 
@@ -80,22 +91,28 @@ function visit(overrides: Partial<VisitProps> & Pick<VisitProps, 'id'>): VisitEn
   });
 }
 
-describe('AgendaMonthGrid (app ADR 0028)', () => {
-  const renderGrid = async () => {
-    const onPressDay = jest.fn();
-    await render(
-      <AgendaMonthGrid
-        month="2026-11"
-        today={TODAY}
-        summaries={SUMMARIES}
-        direction={1}
-        onSwipe={jest.fn()}
-        onPressDay={onPressDay}
-      />,
-    );
-    return { onPressDay };
-  };
+const renderGrid = async (
+  zoom: MonthZoom = 'normal',
+  tasksByDay: ReadonlyMap<string, readonly VisitEntity[]> = new Map(),
+) => {
+  const onPressDay = jest.fn();
+  await render(
+    <AgendaMonthGrid
+      month="2026-11"
+      today={TODAY}
+      summaries={SUMMARIES}
+      direction={1}
+      zoom={zoom}
+      tasksByDay={tasksByDay}
+      onSwipe={jest.fn()}
+      onZoom={jest.fn()}
+      onPressDay={onPressDay}
+    />,
+  );
+  return { onPressDay };
+};
 
+describe('AgendaMonthGrid (app ADR 0028)', () => {
   it('shows the full weeks of the month, Monday to Sunday', async () => {
     await renderGrid();
 
@@ -121,6 +138,42 @@ describe('AgendaMonthGrid (app ADR 0028)', () => {
     await fireEvent.press(screen.getByTestId('agenda-month-cell-2026-11-18'));
 
     expect(onPressDay).toHaveBeenCalledWith('2026-11-18');
+  });
+});
+
+describe('month zoom (app ADR 0028)', () => {
+  it('moves a level at a time and stops at the ends', () => {
+    expect(stepZoom('normal', 1)).toBe('detail');
+    expect(stepZoom('detail', 1)).toBe('detail');
+    expect(stepZoom('normal', -1)).toBe('glance');
+    expect(stepZoom('glance', -1)).toBe('glance');
+  });
+
+  it('changes level only on a clear pinch', () => {
+    expect(zoomFromPinch('normal', 1.5)).toBe('detail');
+    expect(zoomFromPinch('normal', 0.6)).toBe('glance');
+    expect(zoomFromPinch('normal', 1.1)).toBe('normal');
+    expect(zoomFromPinch('normal', 0.9)).toBe('normal');
+  });
+
+  it('far away, only marks the days with work', async () => {
+    await renderGrid('glance');
+
+    expect(screen.queryByText('2V')).toBeNull();
+    expect(screen.queryByText('✓67%')).toBeNull();
+    expect(screen.getByTestId('agenda-month-cell-2026-11-13')).toBeTruthy();
+  });
+
+  it('close up, names the stores of each day, the done ones last', async () => {
+    const tasks = ['a', 'b', 'c', 'd', 'e'].map((id) => visit({ id }));
+    tasks.push(visit({ id: 'f', status: 'COMPLETED' }));
+    await renderGrid('detail', new Map([['2026-11-13', tasks]]));
+
+    expect(screen.getByTestId('agenda-month-scroll')).toBeTruthy();
+    expect(screen.getByText('Local a')).toBeTruthy();
+    expect(screen.getByText('Local d')).toBeTruthy();
+    expect(screen.queryByText('Local e')).toBeNull();
+    expect(screen.getByText('+2 más')).toBeTruthy();
   });
 });
 

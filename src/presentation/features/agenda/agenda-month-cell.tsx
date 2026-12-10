@@ -1,7 +1,9 @@
 import { Pressable, Text, View } from 'react-native';
+import type { VisitEntity } from '@/core/entities/visit.entity';
 import { es } from '@/shared/i18n/es';
 import { formatDayLabel, type DateKey } from '@/shared/utils/date';
 import { dayTense, type DaySummary, type DayTense } from './day-summary';
+import type { MonthZoom } from './month-zoom';
 import { TASK_TYPE_ORDER } from './task-type-count';
 
 const t = es.agenda.dayCard;
@@ -13,6 +15,54 @@ const TYPE_TEXT = {
   COLLECTION: 'text-visit-collection',
   OPPORTUNITY: 'text-visit-opportunity',
 } as const;
+const TYPE_BG = {
+  ORDER: 'bg-visit-order',
+  COLLECTION: 'bg-visit-collection',
+  OPPORTUNITY: 'bg-visit-opportunity',
+} as const;
+
+/** Stores listed in a cell when zoomed all the way in; the rest are counted. */
+const DETAIL_STORES = 4;
+
+/** The day's stores, pending ones first, done ones struck through. */
+function Stores({ tasks }: { tasks: readonly VisitEntity[] }) {
+  const shown = tasks.slice(0, DETAIL_STORES);
+  const rest = tasks.length - shown.length;
+  return (
+    <View className="mt-1 gap-0.5">
+      {shown.map((visit) => {
+        const closed = visit.isClosed();
+        return (
+          <View key={visit.id} className="flex-row items-center gap-1">
+            <View className={`h-2.5 w-0.5 rounded-full ${TYPE_BG[visit.type]}`} />
+            <Text
+              numberOfLines={1}
+              className={`flex-1 text-[9px] ${
+                closed ? 'text-muted-foreground line-through' : 'text-foreground'
+              }`}
+            >
+              {visit.customer?.tradeName ?? '—'}
+            </Text>
+          </View>
+        );
+      })}
+      {rest > 0 ? (
+        <Text className="text-[9px] font-semibold text-muted-foreground">{m.moreStores(rest)}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Far away: one dot per kind of task the day has. */
+function Dots({ summary }: { summary: DaySummary }) {
+  return (
+    <View className="mt-1 flex-row flex-wrap gap-0.5">
+      {TASK_TYPE_ORDER.filter((type) => summary.byType[type] > 0).map((type) => (
+        <View key={type} className={`h-1.5 w-1.5 rounded-full ${TYPE_BG[type]}`} />
+      ))}
+    </View>
+  );
+}
 
 /** How a past day went, at a glance: mostly done well or mostly not. */
 function toneOf(summary: DaySummary | undefined, tense: DayTense): string {
@@ -79,6 +129,10 @@ export interface AgendaMonthCellProps {
   /** A day of the weeks around the month: shown faded. */
   outside: boolean;
   summary: DaySummary | undefined;
+  /** How much the cell tells; `normal` when left out. */
+  zoom?: MonthZoom;
+  /** The day's tasks in the order they are listed; only used when zoomed in. */
+  tasks?: readonly VisitEntity[];
   onPress: (date: DateKey) => void;
 }
 
@@ -86,7 +140,15 @@ export interface AgendaMonthCellProps {
  * One day of the month view: its number, the tasks by type (2V 3C 1P) and how it went or is
  * going, with the same figures as the home cards. A past day is tinted by how it went.
  */
-export function AgendaMonthCell({ date, today, outside, summary, onPress }: AgendaMonthCellProps) {
+export function AgendaMonthCell({
+  date,
+  today,
+  outside,
+  summary,
+  zoom = 'normal',
+  tasks = [],
+  onPress,
+}: AgendaMonthCellProps) {
   const tense = dayTense(date, today);
   const isToday = tense === 'today';
   const types = summary ? TASK_TYPE_ORDER.filter((type) => summary.byType[type] > 0) : [];
@@ -111,17 +173,23 @@ export function AgendaMonthCell({ date, today, outside, summary, onPress }: Agen
         </Text>
       </View>
 
-      <View className="mt-0.5 flex-row flex-wrap gap-x-1">
-        {types.map((type) => (
-          <Text key={type} className={`text-[11px] font-bold ${TYPE_TEXT[type]}`}>
-            {summary!.byType[type]}
-            {t.letters[type]}
-          </Text>
-        ))}
-      </View>
+      {summary && zoom === 'glance' ? <Dots summary={summary} /> : null}
 
-      {summary ? (
-        <View className="mt-auto">
+      {zoom !== 'glance' ? (
+        <View className="mt-0.5 flex-row flex-wrap gap-x-1">
+          {types.map((type) => (
+            <Text key={type} className={`text-[11px] font-bold ${TYPE_TEXT[type]}`}>
+              {summary!.byType[type]}
+              {t.letters[type]}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {zoom === 'detail' && tasks.length > 0 ? <Stores tasks={tasks} /> : null}
+
+      {summary && zoom !== 'glance' ? (
+        <View className="mt-auto pt-0.5">
           <Outcome summary={summary} tense={tense} />
         </View>
       ) : null}

@@ -1,17 +1,29 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
+import Animated, {
+  SlideInLeft,
+  SlideInRight,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import type { VisitEntity } from '@/core/entities/visit.entity';
 import { WeekdayHeader } from '@/presentation/components/ui/month-grid';
 import { addDays, monthOf, type DateKey, type MonthKey } from '@/shared/utils/date';
 import { visibleMonthRange } from './agenda-marks';
 import { AgendaMonthCell } from './agenda-month-cell';
 import type { DaySummary } from './day-summary';
+import { zoomFromPinch, type MonthZoom } from './month-zoom';
 
 /** A horizontal drag longer than this (or a quick flick) changes the month. */
 const SWIPE_DISTANCE = 60;
 const SWIPE_VELOCITY = 500;
 const SLIDE_MS = 220;
+/** Height of a week when the stores are listed: the month scrolls then. */
+const DETAIL_WEEK_HEIGHT = 136;
+/** While pinching, the grid follows the fingers this much at most, as a hint of what comes. */
+const PINCH_HINT = 0.08;
 
 /** The month's full weeks, Monday to Sunday. */
 function weeksOf(month: MonthKey): DateKey[][] {
@@ -29,64 +41,101 @@ export interface AgendaMonthGridProps {
   summaries: ReadonlyMap<DateKey, DaySummary>;
   /** Where the new month comes from: 1 the next one, -1 the previous one. */
   direction: 1 | -1;
+  zoom: MonthZoom;
+  /** Each day's tasks in list order; read only when zoomed in. */
+  tasksByDay: ReadonlyMap<DateKey, readonly VisitEntity[]>;
   onSwipe: (step: 1 | -1) => void;
+  onZoom: (zoom: MonthZoom) => void;
   onPressDay: (date: DateKey) => void;
 }
 
 /**
  * The whole month at once, one cell per day with its tasks and results. Swiping sideways moves
- * a month; the new one slides in from that side.
+ * a month; the new one slides in from that side. Pinching changes how much each day tells (a
+ * level at a time); zoomed all the way in, the weeks grow and the month scrolls.
  */
 export function AgendaMonthGrid({
   month,
   today,
   summaries,
   direction,
+  zoom,
+  tasksByDay,
   onSwipe,
+  onZoom,
   onPressDay,
 }: AgendaMonthGridProps) {
   const weeks = useMemo(() => weeksOf(month), [month]);
+  const pinchScale = useSharedValue(1);
+  const pinchStyle = useAnimatedStyle(() => ({ transform: [{ scale: pinchScale.value }] }));
 
-  const swipe = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .activeOffsetX([-20, 20])
-        .failOffsetY([-20, 20])
-        .onEnd((event) => {
-          const far =
-            Math.abs(event.translationX) > SWIPE_DISTANCE ||
-            Math.abs(event.velocityX) > SWIPE_VELOCITY;
-          if (far) onSwipe(event.translationX < 0 ? 1 : -1);
-        }),
-    [onSwipe],
-  );
+  const gestures = useMemo(() => {
+    const swipe = Gesture.Pan()
+      .runOnJS(true)
+      .maxPointers(1)
+      .activeOffsetX([-20, 20])
+      .failOffsetY([-20, 20])
+      .onEnd((event) => {
+        const far =
+          Math.abs(event.translationX) > SWIPE_DISTANCE ||
+          Math.abs(event.velocityX) > SWIPE_VELOCITY;
+        if (far) onSwipe(event.translationX < 0 ? 1 : -1);
+      });
+    const pinch = Gesture.Pinch()
+      .runOnJS(true)
+      .onUpdate((event) => {
+        pinchScale.value = Math.min(Math.max(event.scale, 1 - PINCH_HINT), 1 + PINCH_HINT);
+      })
+      .onEnd((event) => {
+        const next = zoomFromPinch(zoom, event.scale);
+        if (next !== zoom) onZoom(next);
+      })
+      .onFinalize(() => {
+        pinchScale.value = withTiming(1, { duration: 160 });
+      });
+    return Gesture.Simultaneous(pinch, swipe);
+  }, [onSwipe, onZoom, zoom, pinchScale]);
+
+  const detail = zoom === 'detail';
+  const rows = weeks.map((week) => (
+    <View
+      key={week[0]}
+      className={detail ? 'flex-row' : 'flex-1 flex-row'}
+      style={detail ? { height: DETAIL_WEEK_HEIGHT } : undefined}
+    >
+      {week.map((date) => (
+        <AgendaMonthCell
+          key={date}
+          date={date}
+          today={today}
+          outside={monthOf(date) !== month}
+          summary={summaries.get(date)}
+          zoom={zoom}
+          tasks={detail ? tasksByDay.get(date) : undefined}
+          onPress={onPressDay}
+        />
+      ))}
+    </View>
+  ));
 
   return (
-    <GestureDetector gesture={swipe}>
-      <View testID="agenda-month-grid" className="flex-1">
+    <GestureDetector gesture={gestures}>
+      <Animated.View testID="agenda-month-grid" className="flex-1" style={pinchStyle}>
         <WeekdayHeader />
         <Animated.View
           key={month}
           entering={(direction === 1 ? SlideInRight : SlideInLeft).duration(SLIDE_MS)}
           className="flex-1"
         >
-          {weeks.map((week) => (
-            <View key={week[0]} className="flex-1 flex-row">
-              {week.map((date) => (
-                <AgendaMonthCell
-                  key={date}
-                  date={date}
-                  today={today}
-                  outside={monthOf(date) !== month}
-                  summary={summaries.get(date)}
-                  onPress={onPressDay}
-                />
-              ))}
-            </View>
-          ))}
+          {detail ? (
+            <ScrollView testID="agenda-month-scroll" showsVerticalScrollIndicator={false}>
+              {rows}
+            </ScrollView>
+          ) : (
+            rows
+          )}
         </Animated.View>
-      </View>
+      </Animated.View>
     </GestureDetector>
   );
 }

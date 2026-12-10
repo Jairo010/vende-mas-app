@@ -40,7 +40,16 @@ from there.
 - **New visit from the month.** Only a "+" in the month's header (its name is read aloud): the
   grid needs the room a labelled button would take.
 
+- **Zoom by levels, not by pixels.** Three levels of how much each day tells: *glance* (the day
+  and one dot per kind of task, past days still tinted by how they went), *normal* (counts and
+  figures) and *detail* (also the day's stores, pending first and done struck through, up to four
+  and "+N más"; the weeks grow and the month scrolls). Pinching moves one level (the grid follows
+  the fingers a little as a hint); the − and + buttons do the same for one hand. A light
+  vibration marks each change, and the level is kept on the phone for the next time
+  (`useAppStore.monthZoom`). Free zoom was left out: the cells would be cut or stretched instead
+  of telling more.
+
 ## Consequences
 
 - No API or web change.
-- Next steps (same view): zoom by levels of detail, and landscape.
+- Next step (same view): landscape.

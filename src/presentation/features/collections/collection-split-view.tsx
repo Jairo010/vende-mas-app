@@ -39,15 +39,9 @@ export function CollectionSplitView({
         {t.byDocument}
       </Text>
       {rows.map((row) => (
-        <View
-          key={row.key}
-          testID={`collection-split-${row.key}`}
-          className="flex-row items-center justify-between py-1.5"
-        >
-          <Text className="mr-2 flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
-            {row.label}
-          </Text>
-          <View className="flex-row items-center gap-1.5">
+        <View key={row.key} testID={`collection-split-${row.key}`} className="py-1.5">
+          <Text className="text-sm font-medium text-foreground">{row.label}</Text>
+          <View className="mt-0.5 flex-row items-center justify-end gap-1.5">
             <Text className="text-xs text-muted-foreground">{formatCurrency(row.before)}</Text>
             <ArrowRight size={12} color={colors.mutedForeground} />
             <Text className="text-xs font-semibold text-success">

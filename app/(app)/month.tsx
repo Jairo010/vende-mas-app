@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import type { VisitType } from '@/core/types/visit.types';
@@ -72,7 +72,23 @@ export default function MonthScreen() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
-      <ScreenHeader title={m.title} onBack={() => router.back()} />
+      <ScreenHeader
+        title={m.title}
+        onBack={() => router.back()}
+        rightElement={
+          // Only the "+": the grid needs the room (its name is read aloud).
+          <Pressable
+            testID="month-new-visit"
+            accessibilityRole="button"
+            accessibilityLabel={es.agenda.newVisit}
+            onPress={() => router.push({ pathname: '/(app)/visit/new', params: { date: today } })}
+            hitSlop={8}
+            className="h-10 w-10 items-center justify-center rounded-xl bg-primary active:opacity-80"
+          >
+            <Plus size={22} color={colors.primaryForeground} />
+          </Pressable>
+        }
+      />
 
       <View className="flex-row items-center justify-between px-3 pt-2">
         <Pressable

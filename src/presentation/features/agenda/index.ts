@@ -11,3 +11,5 @@ export * from './agenda-month-cell';
 export * from './agenda-month-grid';
 export * from './agenda-day-sheet';
 export * from './use-agenda-month';
+export * from './agenda-day-overview';
+export * from './day-figures';

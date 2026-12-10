@@ -32,6 +32,14 @@ from there.
   later day; its button opens the day's own screen. Days older than what the phone keeps show the
   figures and say the detail is not on the phone.
 
+- **The home strip selects.** Pressing a day card on the home no longer leaves the screen: the
+  card is outlined and the panel under the calendar shows that day. Today keeps its progress card
+  and "Ver todas las tareas de hoy"; a past day shows its results with "Ver resumen"; a later day
+  what waits with "Ver tareas". "Hoy" and changing month select today (or the month's first day)
+  again. "Nueva visita" opens on the selected day when it is a later one.
+- **New visit from the month.** Only a "+" in the month's header (its name is read aloud): the
+  grid needs the room a labelled button would take.
+
 ## Consequences
 
 - No API or web change.

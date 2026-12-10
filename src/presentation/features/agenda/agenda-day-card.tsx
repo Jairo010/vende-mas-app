@@ -14,6 +14,8 @@ export interface AgendaDayCardProps {
   date: DateKey;
   today: DateKey;
   summary: DaySummary | undefined;
+  /** The day whose summary the home shows under the calendar. */
+  selected?: boolean;
   onPress: (date: DateKey) => void;
 }
 
@@ -69,7 +71,13 @@ function spokenLabel(date: DateKey, summary: DaySummary | undefined, tense: DayT
 }
 
 /** One day of the home calendar, like a seller's card in the CRM agenda. Opens the day. */
-export function AgendaDayCard({ date, today, summary, onPress }: AgendaDayCardProps) {
+export function AgendaDayCard({
+  date,
+  today,
+  summary,
+  selected = false,
+  onPress,
+}: AgendaDayCardProps) {
   const tense = dayTense(date, today);
   const isToday = tense === 'today';
 
@@ -78,10 +86,15 @@ export function AgendaDayCard({ date, today, summary, onPress }: AgendaDayCardPr
       testID={`agenda-day-${date}`}
       accessibilityRole="button"
       accessibilityLabel={spokenLabel(date, summary, tense)}
+      accessibilityState={{ selected }}
       onPress={() => onPress(date)}
       style={{ width: DAY_CARD_WIDTH }}
       className={`min-h-[172px] rounded-2xl border p-3 active:opacity-70 ${
-        isToday ? 'border-2 border-primary bg-primary/5' : 'border-border bg-card'
+        selected
+          ? 'border-2 border-primary bg-primary/5'
+          : isToday
+            ? 'border-primary/40 bg-card'
+            : 'border-border bg-card'
       }`}
     >
       <Text

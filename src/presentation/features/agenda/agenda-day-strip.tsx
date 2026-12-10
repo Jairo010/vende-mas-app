@@ -13,7 +13,8 @@ export interface AgendaDayStripProps {
   /** The day shown in the middle when the strip appears. */
   focusDate: DateKey;
   summaries: ReadonlyMap<DateKey, DaySummary>;
-  onOpenDay: (date: DateKey) => void;
+  selectedDate: DateKey;
+  onSelectDay: (date: DateKey) => void;
 }
 
 /**
@@ -25,7 +26,8 @@ export function AgendaDayStrip({
   today,
   focusDate,
   summaries,
-  onOpenDay,
+  selectedDate,
+  onSelectDay,
 }: AgendaDayStripProps) {
   const scroll = useRef<ScrollView>(null);
   const focused = useRef(false);
@@ -57,7 +59,8 @@ export function AgendaDayStrip({
           date={date}
           today={today}
           summary={summaries.get(date)}
-          onPress={onOpenDay}
+          selected={date === selectedDate}
+          onPress={onSelectDay}
         />
       ))}
     </ScrollView>

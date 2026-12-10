@@ -16,7 +16,9 @@ export interface AgendaCalendarProps {
   today: DateKey;
   summaries: ReadonlyMap<DateKey, DaySummary>;
   onMonthChange: (month: MonthKey) => void;
-  onOpenDay: (date: DateKey) => void;
+  /** The day shown under the calendar. */
+  selectedDate: DateKey;
+  onSelectDay: (date: DateKey) => void;
   /** The whole month in one view (app ADR 0028). */
   onOpenMonth: (month: MonthKey) => void;
 }
@@ -30,15 +32,17 @@ function daysOf(month: MonthKey): DateKey[] {
 }
 
 /**
- * The home calendar: the month's days as a horizontal strip of cards. Pressing a day opens its
- * tasks; the month's title opens the whole month in one view. Our own component (ADR 0019).
+ * The home calendar: the month's days as a horizontal strip of cards. Pressing a day shows its
+ * summary under the calendar; the month's title opens the whole month in one view. Our own
+ * component (ADR 0019).
  */
 export function AgendaCalendar({
   month,
   today,
   summaries,
   onMonthChange,
-  onOpenDay,
+  selectedDate,
+  onSelectDay,
   onOpenMonth,
 }: AgendaCalendarProps) {
   const colors = useThemeColors();
@@ -52,6 +56,7 @@ export function AgendaCalendar({
   };
 
   const goToToday = () => {
+    onSelectDay(today);
     setFocusCount((count) => count + 1);
     move(monthOf(today));
   };
@@ -112,7 +117,11 @@ export function AgendaCalendar({
         today={today}
         focusDate={monthOf(today) === month ? today : `${month}-01`}
         summaries={summaries}
-        onOpenDay={onOpenDay}
+        selectedDate={selectedDate}
+        onSelectDay={(date) => {
+          Haptics.selectionAsync().catch(() => {});
+          onSelectDay(date);
+        }}
       />
 
       <View className="flex-row items-center justify-between px-4">

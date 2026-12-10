@@ -155,6 +155,13 @@ export const es = {
       success: (percent: number) => `${percent}% éxito`,
       failed: (percent: number) => `${percent}% falla`,
     },
+    /** Under the home calendar: the day pressed, when it is not today (app ADR 0028). */
+    dayPanel: {
+      pastTitle: 'Resumen del día',
+      futureTitle: 'Tareas del día',
+      viewSummary: 'Ver resumen',
+      viewTasks: (total: number) => (total === 1 ? 'Ver la tarea' : `Ver tareas (${total})`),
+    },
     /** The whole month in one view (app ADR 0028). */
     month: {
       title: 'Mes completo',

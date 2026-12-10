@@ -14,6 +14,7 @@ import { FloatingActionButton } from '@/presentation/components/ui/floating-acti
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { AgendaCalendar } from '@/presentation/features/agenda/agenda-calendar';
 import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
+import { AgendaDayOverview } from '@/presentation/features/agenda/agenda-day-overview';
 import { AgendaSummary } from '@/presentation/features/agenda/agenda-summary';
 import { useAgendaMonth } from '@/presentation/features/agenda/use-agenda-month';
 import { VisitInProgressBanner } from '@/presentation/features/visits/visit-in-progress-banner';
@@ -40,7 +41,8 @@ function greeting(now: Date): string {
 
 /**
  * Home: the user's own agenda as a calendar of days with their tasks by type and how each day
- * went, like the CRM agenda. Pressing a day opens its tasks. Figures come from the device
+ * went, like the CRM agenda. Pressing a day shows its summary under the calendar, from where its
+ * tasks open. Figures come from the device
  * database (works offline); the results of past days, from the server.
  */
 export default function AgendaScreen() {
@@ -50,6 +52,8 @@ export default function AgendaScreen() {
   const today = todayKey(now);
   const { user } = useAuthSession();
   const [month, setMonth] = useState<MonthKey>(monthOf(today));
+  // The day whose summary shows under the calendar: today until another one is pressed.
+  const [selected, setSelected] = useState<DateKey>(today);
 
   const { summaries, refetchResults } = useAgendaMonth(month);
   const todayFilter = useMemo(() => dayRange(today), [today]);
@@ -110,27 +114,43 @@ export default function AgendaScreen() {
           month={month}
           today={today}
           summaries={summaries}
-          onMonthChange={setMonth}
-          onOpenDay={openDay}
+          onMonthChange={(next) => {
+            setMonth(next);
+            // A day of the month on screen: its summary is the one known.
+            setSelected(next === monthOf(today) ? today : `${next}-01`);
+          }}
+          selectedDate={selected}
+          onSelectDay={setSelected}
           onOpenMonth={(shown) =>
             router.push({ pathname: '/(app)/month', params: { month: shown } })
           }
         />
 
         <View className="gap-3 px-4 pt-2">
-          {isLoading ? (
-            <Skeleton className="h-28" />
+          {selected !== today ? (
+            <AgendaDayOverview
+              date={selected}
+              today={today}
+              summary={summaries.get(selected)}
+              onOpenDay={openDay}
+            />
           ) : (
-            <AgendaSummary summary={countStatuses(ownToday)} />
+            <>
+              {isLoading ? (
+                <Skeleton className="h-28" />
+              ) : (
+                <AgendaSummary summary={countStatuses(ownToday)} />
+              )}
+              <Button
+                testID="agenda-view-today"
+                size="lg"
+                leftIcon={<ListChecks size={18} color={colors.primaryForeground} />}
+                onPress={() => openDay(today)}
+              >
+                {es.agenda.viewTodayTasks(ownToday.length)}
+              </Button>
+            </>
           )}
-          <Button
-            testID="agenda-view-today"
-            size="lg"
-            leftIcon={<ListChecks size={18} color={colors.primaryForeground} />}
-            onPress={() => openDay(today)}
-          >
-            {es.agenda.viewTodayTasks(ownToday.length)}
-          </Button>
         </View>
       </ScrollView>
 
@@ -138,7 +158,13 @@ export default function AgendaScreen() {
         testID="agenda-new-visit"
         label={es.agenda.newVisit}
         icon={<Plus size={22} color={colors.primaryForeground} />}
-        onPress={() => router.push({ pathname: '/(app)/visit/new', params: { date: today } })}
+        onPress={() =>
+          // On the day pressed, unless it is already gone.
+          router.push({
+            pathname: '/(app)/visit/new',
+            params: { date: selected > today ? selected : today },
+          })
+        }
       />
     </View>
   );

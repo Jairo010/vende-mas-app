@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { ListChecks, Plus } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
@@ -31,6 +30,7 @@ import {
   type MonthKey,
 } from '@/shared/utils/date';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 function greeting(now: Date): string {
   const hour = Number(toLocalTime(now).slice(0, 2));
@@ -46,7 +46,7 @@ function greeting(now: Date): string {
  * database (works offline); the results of past days, from the server.
  */
 export default function AgendaScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const now = useNow(60_000);
   const today = todayKey(now);

@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { UserX } from 'lucide-react-native';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { usePromoteCustomer } from '@/application/hooks/customers/use-promote-customer';
@@ -13,11 +13,12 @@ import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { BillingDataForm } from '@/presentation/features/customers/billing-data-form';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /** Billing data of a prospect (PROSPECT → ACTIVE). Opened from the visit or the customer. */
 export default function CustomerBillingScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const { customer, isLoading } = useCustomer(id);
   const { promoteCustomer, isPending } = usePromoteCustomer();
@@ -32,7 +33,7 @@ export default function CustomerBillingScreen() {
         if (from === 'customer') {
           // The prospect's card no longer exists: show the registered customer instead.
           router.back();
-          router.replace({ pathname: '/(app)/customer/[id]', params: { id: result.id } });
+          router.direct.replace({ pathname: '/(app)/customer/[id]', params: { id: result.id } });
           return;
         }
       } else {

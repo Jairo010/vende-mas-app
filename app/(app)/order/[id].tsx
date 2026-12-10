@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PackageX, Pencil } from 'lucide-react-native';
 import { useOrder } from '@/application/hooks/orders/use-order';
@@ -29,6 +29,7 @@ import { formatDate, formatDateTime } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 import { formatInvoiceNumber } from '@/shared/utils/invoice-number';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /**
  * An order as stored on the device. Once synced it shows the official number and the
@@ -37,7 +38,7 @@ import { useThemeColors } from '@/theme';
  */
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const modules = useCompanyModules();

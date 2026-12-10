@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
@@ -22,6 +22,7 @@ import { es } from '@/shared/i18n/es';
 import { zonedInstant } from '@/shared/utils/date';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type NewPaymentParams = {
   customerId: string;
@@ -38,7 +39,7 @@ const CHECK_DATE_TIME = '12:00';
  * visit it also suggests the visit outcome.
  */
 export default function NewPaymentScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const params = useLocalSearchParams<NewPaymentParams>();
   const { customer } = useCustomer(params.customerId);

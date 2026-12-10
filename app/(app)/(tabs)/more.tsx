@@ -1,7 +1,6 @@
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
 import { HandCoins, ListChecks, LogOut, Store } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useLogout } from '@/application/hooks/auth/use-logout';
@@ -18,10 +17,11 @@ import { ThemeSelector } from '@/presentation/features/settings/theme-selector';
 import { SyncPanel } from '@/presentation/features/sync/sync-panel';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /** Profile (company and branch), appearance (theme), sync status and session. */
 export default function MoreScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const modules = useCompanyModules();
   const { user } = useAuthSession();

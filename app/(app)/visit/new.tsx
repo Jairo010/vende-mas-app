@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useTeamSellers } from '@/application/hooks/team/use-team-sellers';
@@ -24,6 +24,7 @@ import { WizardProgress } from '@/presentation/features/visits/new-visit/wizard-
 import { es } from '@/shared/i18n/es';
 import { addDays, todayKey, toLocalTime, zonedInstant, type DateKey } from '@/shared/utils/date';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const STEP_TITLES = [
   es.newVisit.steps.type,
@@ -67,7 +68,7 @@ function suggestedTime(date: DateKey): string {
  * customer's route day of next week, "Elegir fecha" any other one (app ADR 0022).
  */
 export default function NewVisitScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const params = useLocalSearchParams<NewVisitParams>();
   const { isAdmin, isSupervisor } = useAuthSession();
   const canAssignSeller = isAdmin || isSupervisor;

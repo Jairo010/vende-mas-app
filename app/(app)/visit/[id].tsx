@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Text, View } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   CalendarClock,
   CalendarPlus,
@@ -60,6 +60,7 @@ import { useReceivables } from '@/application/hooks/collections/use-receivables'
 import { es } from '@/shared/i18n/es';
 import { EMPTY_VISIT_DRAFT, useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type OpenSheet = 'reschedule' | 'cancel' | 'postpone' | 'lose' | null;
 
@@ -71,7 +72,7 @@ type OpenSheet = 'reschedule' | 'cancel' | 'postpone' | 'lose' | null;
  */
 export default function VisitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const now = useNow();
   const { user, isAdmin, isSupervisor, canSeeLocationTracking } = useAuthSession();

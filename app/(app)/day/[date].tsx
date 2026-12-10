@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { CalendarCheck, CalendarDays, ListChecks, Plus, Route } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
@@ -25,6 +25,7 @@ import { es } from '@/shared/i18n/es';
 import { dayRange, formatDayLabel, toDateKey, todayKey } from '@/shared/utils/date';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 function Section({
   title,
@@ -52,7 +53,7 @@ function Section({
  */
 export default function DayScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const modules = useCompanyModules();
   const today = todayKey(useNow(60_000));

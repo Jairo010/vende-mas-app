@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -39,6 +39,7 @@ import {
 import { canRotateScreen, useScreenOrientation } from '@/shared/hooks/use-screen-orientation';
 import { useAppStore } from '@/stores/app.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const m = es.agenda.month;
 
@@ -85,7 +86,7 @@ function ZoomControl({ zoom, onZoom }: { zoom: MonthZoom; onZoom: (zoom: MonthZo
  * down unless the seller turned it upright last time.
  */
 export default function MonthScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ month?: string }>();

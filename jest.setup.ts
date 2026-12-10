@@ -198,3 +198,9 @@ jest.mock('react-native-keyboard-controller', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('react-native-keyboard-controller/jest'),
 );
+
+// Navigation ignores a second move for a moment (app ADR 0029): each test starts free.
+beforeEach(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@/shared/hooks/use-app-router').resetNavigationLock();
+});

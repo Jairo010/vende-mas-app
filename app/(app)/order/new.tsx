@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { FileText, ShoppingCart } from 'lucide-react-native';
 import { useActivePromotions } from '@/application/hooks/catalog/use-active-promotions';
 import { useCartProducts } from '@/application/hooks/catalog/use-cart-products';
@@ -44,6 +44,7 @@ import {
 } from '@/stores/order-draft.store';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type Step = 'customer' | 'catalog' | 'review';
 
@@ -63,7 +64,7 @@ const FOOTER_INSET = 120;
  * `orderId` it corrects that sale while its visit is in progress (API ADR 0048).
  */
 export default function NewOrderScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const params = useLocalSearchParams<NewOrderParams>();
   const visitId = params.visitId ?? null;

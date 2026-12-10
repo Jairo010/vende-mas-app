@@ -1,5 +1,4 @@
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { usePendingOperations } from '@/application/hooks/sync/use-pending-operations';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
@@ -9,10 +8,11 @@ import { SyncOperationRow } from '@/presentation/features/sync/sync-operation-ro
 import { SyncPanel } from '@/presentation/features/sync/sync-panel';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /** Sync details: state, rejected changes (retry / discard) and the queue in push order. */
 export default function SyncScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const { operations } = usePendingOperations();
   const { syncNow, isSyncing } = useSyncNow();

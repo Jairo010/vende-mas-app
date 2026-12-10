@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
 import { Plus, ShoppingCart } from 'lucide-react-native';
 import { useOrders } from '@/application/hooks/orders/use-orders';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
@@ -14,6 +13,7 @@ import { FloatingActionButton } from '@/presentation/components/ui/floating-acti
 import { OrderListItem } from '@/presentation/features/orders/order-list-item';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type OrdersFilter = 'ALL' | 'PENDING';
 
@@ -24,7 +24,7 @@ const FILTERS: readonly { value: OrdersFilter; label: string }[] = [
 
 /** Orders on the device, with their sync state (pending number, rejected). */
 export default function OrdersScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const [filter, setFilter] = useState<OrdersFilter>('ALL');
   const { orders, isLoading } = useOrders();

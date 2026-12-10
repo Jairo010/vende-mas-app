@@ -1,5 +1,5 @@
 import { ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { ReceiptText } from 'lucide-react-native';
 import { usePayment } from '@/application/hooks/collections/use-payment';
@@ -21,6 +21,7 @@ import { formatDate, formatDateTime } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const PHOTO_HEIGHT = 200;
 
@@ -30,7 +31,7 @@ const PHOTO_HEIGHT = 200;
  */
 export default function PaymentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const { payment, isLoading } = usePayment(id);
   const { payments: parts } = useReceiptPayments(payment?.receiptId);

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import {
   CalendarPlus,
@@ -30,6 +30,7 @@ import { CustomerLocationCard } from '@/presentation/features/customers/customer
 import { es } from '@/shared/i18n/es';
 import { googleMapsPlaceUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const PHOTO_HEIGHT = 200;
 
@@ -60,7 +61,7 @@ function QuickAction({
 /** Customer card: store photo, shortcuts (visit, order, call, map), billing data and history. */
 export default function CustomerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const modules = useCompanyModules();
   const { customer, isLoading } = useCustomer(id);

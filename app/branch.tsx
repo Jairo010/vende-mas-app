@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, LogOut, Store, UserRoundCog } from 'lucide-react-native';
 import { useLogout } from '@/application/hooks/auth/use-logout';
@@ -14,6 +14,7 @@ import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { useSyncStore } from '@/stores/sync.store';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const t = es.branch;
 
@@ -23,7 +24,7 @@ const t = es.branch;
  * account cannot be listed here: that option signs out so they log in with that account.
  */
 export default function BranchScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const switching = mode === 'switch';

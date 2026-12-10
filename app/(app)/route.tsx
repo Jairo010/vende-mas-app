@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { MapPinOff, Maximize2, Minimize2, Route } from 'lucide-react-native';
 import { useRoutePlan } from '@/application/hooks/route/use-route-plan';
 import type { VisitEntity } from '@/core/entities/visit.entity';
@@ -19,6 +19,7 @@ import { es } from '@/shared/i18n/es';
 import { formatDayLabel, todayKey } from '@/shared/utils/date';
 import { googleMapsDirectionsUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /**
  * Optimal route of a day's pending tasks (today by default): the map with a numbered point and
@@ -28,7 +29,7 @@ import { useThemeColors } from '@/theme';
  */
 export default function RouteScreen() {
   const params = useLocalSearchParams<{ date?: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const date = params.date ?? todayKey();
   const {

@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { authApiService } from '@/infrastructure/api/services/auth-api.service';
 import type { IAuthRepositoryPort } from '@/core/ports/auth.repository.port';
@@ -17,6 +16,7 @@ import { STORAGE_KEYS } from '@/shared/constants/storage-keys.constants';
 import { useAuthStore } from '@/stores/auth.store';
 import { releaseLocalData } from '@/application/session/local-data-owner';
 import { queryClient } from '@/shared/providers/query-provider';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /**
  * Signs out and wipes the device database (another seller may sign in next). Changes
@@ -26,7 +26,7 @@ export function useLogout(
   repository: IAuthRepositoryPort = authApiService,
   localStore: ISyncLocalStorePort = sqliteSyncStoreRepository,
 ) {
-  const router = useRouter();
+  const router = useAppRouter();
   const clearSession = useAuthStore((state) => state.clearSession);
 
   const mutation = useMutation<void, Error, void>({

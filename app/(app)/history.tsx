@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, ChevronRight, ListChecks } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useVisits } from '@/application/hooks/visits/use-visits';
@@ -13,6 +13,7 @@ import { VisitCard } from '@/presentation/features/visits/visit-card';
 import { es } from '@/shared/i18n/es';
 import { addDays, dayRange, formatDayLabel, toDateKey, todayKey } from '@/shared/utils/date';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const t = es.agenda.done;
 
@@ -22,7 +23,7 @@ const t = es.agenda.done;
  */
 export default function HistoryScreen() {
   const params = useLocalSearchParams<{ date?: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const today = todayKey();
   const date = params.date ?? today;

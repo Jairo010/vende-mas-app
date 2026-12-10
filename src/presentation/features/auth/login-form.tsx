@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -18,13 +17,14 @@ import { Card } from '@/presentation/components/ui/card';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { useAuthStore } from '@/stores/auth.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 export interface LoginFormProps {
   onSuccess?: () => void;
 }
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [showPassword, setShowPassword] = useState(false);
   const activeColors = useThemeColors();
 

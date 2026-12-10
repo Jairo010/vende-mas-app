@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { authApiService } from '@/infrastructure/api/services/auth-api.service';
 import type { IAuthRepositoryPort } from '@/core/ports/auth.repository.port';
@@ -14,6 +13,7 @@ import { STORAGE_KEYS } from '@/shared/constants/storage-keys.constants';
 import { useAuthStore } from '@/stores/auth.store';
 import { claimLocalData } from '@/application/session/local-data-owner';
 import type { AuthUser, LoginCredentials } from '@/core/types/auth.types';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 async function clearTokens(): Promise<void> {
   await secureStorageAdapter.deleteItem(STORAGE_KEYS.ACCESS_TOKEN);
@@ -30,7 +30,7 @@ export function useLogin(
   repository: IAuthRepositoryPort = authApiService,
   localStore: ISyncLocalStorePort = sqliteSyncStoreRepository,
 ) {
-  const router = useRouter();
+  const router = useAppRouter();
   const setUser = useAuthStore((state) => state.setUser);
 
   const mutation = useMutation<AuthUser, Error, LoginCredentials>({

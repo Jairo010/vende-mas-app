@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { usePayments } from '@/application/hooks/collections/use-payments';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
@@ -17,6 +16,7 @@ import { es } from '@/shared/i18n/es';
 import { dayRange, startOfWeek, todayKey } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type Period = 'TODAY' | 'WEEK' | 'MONTH';
 
@@ -37,7 +37,7 @@ function rangeOf(period: Period): { from: string; to: string } {
  * transfers to verify, checks to deposit), payment by payment.
  */
 export default function CollectionsScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const [period, setPeriod] = useState<Period>('TODAY');
   const filter = useMemo(() => rangeOf(period), [period]);

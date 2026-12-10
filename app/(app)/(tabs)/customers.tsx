@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
 import { Search, Users } from 'lucide-react-native';
 import { useCustomers } from '@/application/hooks/customers/use-customers';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
@@ -19,6 +18,7 @@ import { CustomerListItem } from '@/presentation/features/customers/customer-lis
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type StatusFilter = CustomerStatus | 'ALL';
 
@@ -29,7 +29,7 @@ const FILTERS: readonly { value: StatusFilter; label: string }[] = [
 ];
 
 export default function CustomersScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('ALL');

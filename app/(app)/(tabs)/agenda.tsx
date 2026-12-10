@@ -5,7 +5,6 @@ import { ListChecks, Plus } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { useVisitInProgress } from '@/application/hooks/visits/use-visit-in-progress';
-import { useVisitResults } from '@/application/hooks/visits/use-visit-results';
 import { useVisits } from '@/application/hooks/visits/use-visits';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
@@ -14,18 +13,13 @@ import { Button } from '@/presentation/components/ui/button';
 import { FloatingActionButton } from '@/presentation/components/ui/floating-action-button';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { AgendaCalendar } from '@/presentation/features/agenda/agenda-calendar';
-import {
-  buildCalendarMarks,
-  countStatuses,
-  visibleMonthRange,
-} from '@/presentation/features/agenda/agenda-marks';
+import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
 import { AgendaSummary } from '@/presentation/features/agenda/agenda-summary';
-import { summarizeDays } from '@/presentation/features/agenda/day-summary';
+import { useAgendaMonth } from '@/presentation/features/agenda/use-agenda-month';
 import { VisitInProgressBanner } from '@/presentation/features/visits/visit-in-progress-banner';
 import { useNow } from '@/shared/hooks/use-now';
 import { es } from '@/shared/i18n/es';
 import {
-  addDays,
   dayRange,
   formatDayLabel,
   monthOf,
@@ -44,14 +38,6 @@ function greeting(now: Date): string {
   return es.agenda.greetingEvening;
 }
 
-/** The part of a range already gone, whose results the server can tell. */
-function pastWindow(range: { from: DateKey; to: DateKey }, today: DateKey) {
-  const yesterday = addDays(today, -1);
-  if (range.from > yesterday) return null;
-  const last = range.to < yesterday ? range.to : yesterday;
-  return { from: dayRange(range.from).from, to: dayRange(last).to };
-}
-
 /**
  * Home: the user's own agenda as a calendar of days with their tasks by type and how each day
  * went, like the CRM agenda. Pressing a day opens its tasks. Figures come from the device
@@ -65,27 +51,13 @@ export default function AgendaScreen() {
   const { user } = useAuthSession();
   const [month, setMonth] = useState<MonthKey>(monthOf(today));
 
-  const range = useMemo(() => visibleMonthRange(`${month}-01`), [month]);
-  const filter = useMemo(
-    () => ({ from: dayRange(range.from).from, to: dayRange(range.to).to }),
-    [range],
-  );
+  const { summaries, refetchResults } = useAgendaMonth(month);
   const todayFilter = useMemo(() => dayRange(today), [today]);
-  const { visits: monthVisits } = useVisits(filter);
   // Apart from the month on screen: today's card does not follow the calendar.
   const { visits: todayVisits, isLoading } = useVisits(todayFilter);
-  const { results, refetch: refetchResults } = useVisitResults(
-    useMemo(() => pastWindow(range, today), [range, today]),
-  );
   const { visit: inProgress } = useVisitInProgress();
   const { syncNow, isSyncing } = useSyncNow();
 
-  const visits = useMemo(
-    () => monthVisits.filter((visit) => visit.isAssignedTo(user?.id)),
-    [monthVisits, user?.id],
-  );
-  const marks = useMemo(() => buildCalendarMarks(visits, colors), [visits, colors]);
-  const summaries = useMemo(() => summarizeDays(visits, results, today), [visits, results, today]);
   const ownToday = useMemo(
     () =>
       todayVisits.filter(
@@ -138,9 +110,11 @@ export default function AgendaScreen() {
           month={month}
           today={today}
           summaries={summaries}
-          marks={marks}
           onMonthChange={setMonth}
           onOpenDay={openDay}
+          onOpenMonth={(shown) =>
+            router.push({ pathname: '/(app)/month', params: { month: shown } })
+          }
         />
 
         <View className="gap-3 px-4 pt-2">

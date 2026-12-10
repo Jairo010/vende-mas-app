@@ -1,0 +1,38 @@
+# 0028. The whole month of the agenda in one view
+
+- **Status**: Accepted
+- **Date**: 2026-12-10
+- **Related**: app ADR 0026 (home calendar and the day's tasks), app ADR 0019 (our own calendar).
+
+---
+
+## Context
+
+The home strip of day cards shows three days at a time. Sellers asked to see their whole month at
+once, with the same figures (2V 3C 1P, success and failure, compliance), and to look into any day
+from there.
+
+## Decision
+
+- **Entry.** The month's title and a "Ver mes completo" button on the home calendar open the
+  month view (`/(app)/month`, slides up). The old inline month grid with dots is gone: two month
+  views were one too many.
+- **Grid.** The month's full weeks, Monday to Sunday, filling the screen. Each cell: the day, the
+  tasks by type (2V 3C 1P) and:
+  - past: ✓ success % and ✗ failure %, the cell tinted green or red by which is larger;
+  - today: highlighted, with its compliance bar and %;
+  - later: what is pending.
+  Days of the months around it are faded. Swiping sideways (or the arrows) moves a month, the new
+  one sliding in from that side; "Hoy" returns to the current month.
+- **Same data as the home.** `useAgendaMonth` (shared by both) reads the user's own tasks from the
+  device database and the results of past days from the server, so the figures match the home
+  cards and the CRM agenda. Offline and never read: counts only.
+- **A day.** Pressing a cell opens a sheet over the month: a past day's success and failure and
+  its tasks (pending ones open, done ones struck through), today's progress, or what waits on a
+  later day; its button opens the day's own screen. Days older than what the phone keeps show the
+  figures and say the detail is not on the phone.
+
+## Consequences
+
+- No API or web change.
+- Next steps (same view): zoom by levels of detail, and landscape.

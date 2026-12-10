@@ -1,48 +1,9 @@
 import type { VisitEntity } from '@/core/entities/visit.entity';
-import { VISIT_TYPES, type VisitType } from '@/core/types/visit.types';
-import { addDays, startOfWeek, toDateKey, type DateKey } from '@/shared/utils/date';
-import type { ResolvedThemeColors } from '@/theme';
-import { VISIT_TYPE_VISUALS } from '../visits/visit-visuals';
-
-export interface CalendarDot {
-  key: VisitType;
-  color: string;
-}
-
-export type CalendarMarks = Record<DateKey, { dots: CalendarDot[] }>;
+import { addDays, startOfWeek, type DateKey } from '@/shared/utils/date';
 
 /**
- * One dot per visit type present on each day (cancelled visits are left out), for the
- * whole visible range.
- */
-export function buildCalendarMarks(
-  visits: readonly VisitEntity[],
-  colors: ResolvedThemeColors,
-): CalendarMarks {
-  const typesByDay = new Map<DateKey, Set<VisitType>>();
-  for (const visit of visits) {
-    if (visit.status === 'CANCELLED') continue;
-    const day = toDateKey(visit.scheduledAt);
-    const types = typesByDay.get(day) ?? new Set<VisitType>();
-    types.add(visit.type);
-    typesByDay.set(day, types);
-  }
-
-  const marks: CalendarMarks = {};
-  for (const [day, types] of typesByDay) {
-    marks[day] = {
-      dots: VISIT_TYPES.filter((type) => types.has(type)).map((type) => ({
-        key: type,
-        color: colors[VISIT_TYPE_VISUALS[type].token],
-      })),
-    };
-  }
-  return marks;
-}
-
-/**
- * Days loaded for the calendar: the full weeks that cover the month of `day`, so the dots of
- * the leading/trailing days of other months are right too.
+ * Days loaded for the calendar: the full weeks that cover the month of `day`, so the leading and
+ * trailing days of the months around it are right too.
  */
 export function visibleMonthRange(day: DateKey): { from: DateKey; to: DateKey } {
   const firstOfMonth = `${day.slice(0, 7)}-01`;

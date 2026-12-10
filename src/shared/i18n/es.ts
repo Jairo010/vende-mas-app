@@ -141,8 +141,6 @@ export const es = {
     dayProgress: (done: number, total: number) => `${done} de ${total} visitas`,
     previousMonth: 'Mes anterior',
     nextMonth: 'Mes siguiente',
-    showMonth: 'Ver el mes completo',
-    showDays: 'Ver los días',
     viewTodayTasks: (total: number) =>
       total > 0 ? `Ver todas las tareas de hoy (${total})` : 'Ver las tareas de hoy',
     dayCard: {
@@ -156,6 +154,24 @@ export const es = {
       compliance: (percent: number) => `${percent}% cumplido`,
       success: (percent: number) => `${percent}% éxito`,
       failed: (percent: number) => `${percent}% falla`,
+    },
+    /** The whole month in one view (app ADR 0028). */
+    month: {
+      title: 'Mes completo',
+      open: 'Ver mes completo',
+      pendingShort: (total: number) => `${total} pend.`,
+      sheet: {
+        tense: { past: 'Día pasado', today: 'Hoy', future: 'Próximo día' },
+        success: 'Éxito',
+        failed: 'Falla',
+        noResults: 'Los resultados de este día aún no llegan del servidor.',
+        progress: (done: number, total: number, percent: number) =>
+          `${done} de ${total} hechas · ${percent}% cumplido`,
+        openDay: 'Ver el día',
+        openToday: 'Ver tareas de hoy',
+        tasksTitle: (total: number) => (total === 1 ? '1 tarea' : `${total} tareas`),
+        notOnPhone: 'El detalle de las tareas de este día ya no está en el teléfono.',
+      },
     },
   },
   route: {

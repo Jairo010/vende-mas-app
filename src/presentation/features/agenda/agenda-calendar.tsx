@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { formatMonthTitle, MonthGrid } from '@/presentation/components/ui/month-grid';
+import { formatMonthTitle } from '@/presentation/components/ui/month-grid';
 import { es } from '@/shared/i18n/es';
 import { addDays, addMonths, monthOf, type DateKey, type MonthKey } from '@/shared/utils/date';
 import { useThemeColors } from '@/theme';
 import { AgendaDayStrip } from './agenda-day-strip';
-import { visibleMonthRange, type CalendarMarks } from './agenda-marks';
+import { visibleMonthRange } from './agenda-marks';
 import type { DaySummary } from './day-summary';
 import { TaskTypeLegend } from './task-type-count';
 
@@ -15,10 +15,10 @@ export interface AgendaCalendarProps {
   month: MonthKey;
   today: DateKey;
   summaries: ReadonlyMap<DateKey, DaySummary>;
-  /** Dots of the whole month view. */
-  marks: CalendarMarks;
   onMonthChange: (month: MonthKey) => void;
   onOpenDay: (date: DateKey) => void;
+  /** The whole month in one view (app ADR 0028). */
+  onOpenMonth: (month: MonthKey) => void;
 }
 
 /** Every day from the first week of the month to its last one. */
@@ -30,30 +30,21 @@ function daysOf(month: MonthKey): DateKey[] {
 }
 
 /**
- * The home calendar: the month's days as a horizontal strip of cards, or the whole month with
- * dots from its title. Pressing a day opens its tasks. Our own component (ADR 0019).
+ * The home calendar: the month's days as a horizontal strip of cards. Pressing a day opens its
+ * tasks; the month's title opens the whole month in one view. Our own component (ADR 0019).
  */
 export function AgendaCalendar({
   month,
   today,
   summaries,
-  marks,
   onMonthChange,
   onOpenDay,
+  onOpenMonth,
 }: AgendaCalendarProps) {
   const colors = useThemeColors();
-  const [expanded, setExpanded] = useState(false);
   // "Hoy" inside the month shown: a new strip, focused on today again.
   const [focusCount, setFocusCount] = useState(0);
   const days = useMemo(() => daysOf(month), [month]);
-
-  const dots = useMemo(() => {
-    const byDay: Record<DateKey, string[]> = {};
-    for (const [day, mark] of Object.entries(marks)) {
-      byDay[day] = mark.dots.map((dot) => dot.color);
-    }
-    return byDay;
-  }, [marks]);
 
   const move = (next: MonthKey) => {
     Haptics.selectionAsync().catch(() => {});
@@ -61,12 +52,9 @@ export function AgendaCalendar({
   };
 
   const goToToday = () => {
-    setExpanded(false);
     setFocusCount((count) => count + 1);
     move(monthOf(today));
   };
-
-  const Toggle = expanded ? ChevronUp : ChevronDown;
 
   return (
     <View testID="agenda-calendar" className="gap-3 py-3">
@@ -86,15 +74,14 @@ export function AgendaCalendar({
           <Pressable
             testID="agenda-calendar-title"
             accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            accessibilityHint={expanded ? es.agenda.showDays : es.agenda.showMonth}
-            onPress={() => setExpanded((current) => !current)}
+            accessibilityHint={es.agenda.month.open}
+            onPress={() => onOpenMonth(month)}
             className="flex-row items-center rounded-xl px-3 py-2 active:bg-muted"
           >
-            <Text className="mr-1 text-base font-bold text-foreground">
+            <Text className="mr-1.5 text-base font-bold text-foreground">
               {formatMonthTitle(month)}
             </Text>
-            <Toggle size={18} color={colors.mutedForeground} />
+            <Maximize2 size={16} color={colors.mutedForeground} />
           </Pressable>
           <Pressable
             testID="agenda-go-today"
@@ -119,30 +106,27 @@ export function AgendaCalendar({
         </Pressable>
       </View>
 
-      {expanded ? (
-        <View className="px-4">
-          <MonthGrid
-            month={month}
-            selectedDate={null}
-            today={today}
-            onSelectDay={onOpenDay}
-            dots={dots}
-            dayTestIDPrefix="agenda-month-day"
-          />
-        </View>
-      ) : (
-        <AgendaDayStrip
-          key={`${month}-${focusCount}`}
-          days={days}
-          today={today}
-          focusDate={monthOf(today) === month ? today : `${month}-01`}
-          summaries={summaries}
-          onOpenDay={onOpenDay}
-        />
-      )}
+      <AgendaDayStrip
+        key={`${month}-${focusCount}`}
+        days={days}
+        today={today}
+        focusDate={monthOf(today) === month ? today : `${month}-01`}
+        summaries={summaries}
+        onOpenDay={onOpenDay}
+      />
 
-      <View className="px-4">
+      <View className="flex-row items-center justify-between px-4">
         <TaskTypeLegend />
+        <Pressable
+          testID="agenda-open-month"
+          accessibilityRole="button"
+          onPress={() => onOpenMonth(month)}
+          hitSlop={8}
+          className="flex-row items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 active:opacity-70"
+        >
+          <Maximize2 size={14} color={colors.primary} />
+          <Text className="text-xs font-semibold text-primary">{es.agenda.month.open}</Text>
+        </Pressable>
       </View>
     </View>
   );

@@ -7,3 +7,7 @@ export * from './day-summary';
 export * from './task-type-count';
 export * from './agenda-day-card';
 export * from './agenda-day-strip';
+export * from './agenda-month-cell';
+export * from './agenda-month-grid';
+export * from './agenda-day-sheet';
+export * from './use-agenda-month';

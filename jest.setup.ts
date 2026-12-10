@@ -30,6 +30,8 @@ jest.mock('react-native-reanimated', () => {
     FadeInDown: mockAnimationBuilder,
     FadeInUp: mockAnimationBuilder,
     FadeOutUp: mockAnimationBuilder,
+    SlideInLeft: mockAnimationBuilder,
+    SlideInRight: mockAnimationBuilder,
   };
 });
 
@@ -141,7 +143,6 @@ jest.mock('expo-image-picker', () => ({
   },
 }));
 
-
 // Mock expo-crypto (UUIDs for offline-created entities)
 jest.mock('expo-crypto', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -167,7 +168,9 @@ jest.mock('expo-file-system', () => {
     uri: string;
     exists = false;
     constructor(...parts: unknown[]) {
-      this.uri = parts.map((part) => (typeof part === 'string' ? part : String((part as { uri?: string }).uri))).join('/');
+      this.uri = parts
+        .map((part) => (typeof part === 'string' ? part : String((part as { uri?: string }).uri)))
+        .join('/');
     }
     copy = jest.fn().mockResolvedValue(undefined);
     delete = jest.fn();

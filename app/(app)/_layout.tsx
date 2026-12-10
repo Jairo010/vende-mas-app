@@ -32,6 +32,7 @@ export default function AppLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="day/[date]" />
+      <Stack.Screen name="month" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="history" />
       <Stack.Screen name="visit/[id]" />
       <Stack.Screen name="visit/new" options={{ presentation: 'modal' }} />

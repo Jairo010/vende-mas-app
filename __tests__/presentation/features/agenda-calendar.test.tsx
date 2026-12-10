@@ -25,17 +25,18 @@ const SUMMARIES = new Map<string, DaySummary>([
 async function renderCalendar(month = '2026-11') {
   const onMonthChange = jest.fn();
   const onOpenDay = jest.fn();
+  const onOpenMonth = jest.fn();
   await render(
     <AgendaCalendar
       month={month}
       today={TODAY}
       summaries={SUMMARIES}
-      marks={{}}
       onMonthChange={onMonthChange}
       onOpenDay={onOpenDay}
+      onOpenMonth={onOpenMonth}
     />,
   );
-  return { onMonthChange, onOpenDay };
+  return { onMonthChange, onOpenDay, onOpenMonth };
 }
 
 describe('AgendaCalendar', () => {
@@ -76,13 +77,13 @@ describe('AgendaCalendar', () => {
     expect(onMonthChange.mock.calls.flat()).toEqual(['2027-01', '2026-11', '2026-11']);
   });
 
-  it('opens into the whole month, where days open too', async () => {
-    const { onOpenDay } = await renderCalendar();
+  it('opens the whole month from its title and from its button (app ADR 0028)', async () => {
+    const { onOpenMonth } = await renderCalendar();
 
     await fireEvent.press(screen.getByTestId('agenda-calendar-title'));
-    expect(screen.queryByTestId('agenda-day-strip')).toBeNull();
+    await fireEvent.press(screen.getByTestId('agenda-open-month'));
 
-    await fireEvent.press(screen.getByTestId('agenda-month-day-2026-11-30'));
-    expect(onOpenDay).toHaveBeenCalledWith('2026-11-30');
+    expect(onOpenMonth.mock.calls.flat()).toEqual(['2026-11', '2026-11']);
+    expect(screen.getByTestId('agenda-day-strip')).toBeTruthy();
   });
 });

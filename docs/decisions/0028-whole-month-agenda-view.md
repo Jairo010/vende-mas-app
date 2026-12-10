@@ -49,6 +49,9 @@ from there.
   (`useAppStore.monthZoom`). Free zoom was left out: the cells would be cut or stretched instead
   of telling more.
 
+- **No store names lying down.** In landscape the closest level is *normal* (counts and
+  figures): the names squeezed into wide, short cells read badly and the day's tasks show them
+  better. The level chosen upright is kept; lying down it shows as *normal* and "+" stops there.
 - **Lying down.** The month view opens in landscape (`expo-screen-orientation`, locked while
   the screen is in focus; every other screen stays upright, also when going from the month into
   a day or a task and back). A rotate button turns it upright and the choice is kept for next

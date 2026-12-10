@@ -20,7 +20,13 @@ import { AgendaDayPanel } from '@/presentation/features/agenda/agenda-day-panel'
 import { AgendaDaySheet } from '@/presentation/features/agenda/agenda-day-sheet';
 import { AgendaMonthGrid } from '@/presentation/features/agenda/agenda-month-grid';
 import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
-import { stepZoom, type MonthZoom } from '@/presentation/features/agenda/month-zoom';
+import {
+  capZoom,
+  LANDSCAPE_MAX_ZOOM,
+  MONTH_ZOOM_LEVELS,
+  stepZoom,
+  type MonthZoom,
+} from '@/presentation/features/agenda/month-zoom';
 import {
   TASK_TYPE_ORDER,
   TaskTypeCount,
@@ -44,10 +50,18 @@ import { useAppRouter } from '@/shared/hooks/use-app-router';
 const m = es.agenda.month;
 
 /** − and +: the same as pinching, for one hand or whoever does not know the gesture. */
-function ZoomControl({ zoom, onZoom }: { zoom: MonthZoom; onZoom: (zoom: MonthZoom) => void }) {
+function ZoomControl({
+  zoom,
+  max,
+  onZoom,
+}: {
+  zoom: MonthZoom;
+  max: MonthZoom;
+  onZoom: (zoom: MonthZoom) => void;
+}) {
   const colors = useThemeColors();
-  const out = stepZoom(zoom, -1);
-  const closer = stepZoom(zoom, 1);
+  const out = stepZoom(zoom, -1, max);
+  const closer = stepZoom(zoom, 1, max);
   const button = (testID: string, label: string, target: MonthZoom, icon: ReactNode) => (
     <Pressable
       testID={testID}
@@ -94,7 +108,7 @@ export default function MonthScreen() {
   const [direction, setDirection] = useState<1 | -1>(1);
   const [selected, setSelected] = useState<DateKey | null>(null);
   const { today, visits, summaries } = useAgendaMonth(month);
-  const zoom = useAppStore((state) => state.monthZoom);
+  const savedZoom = useAppStore((state) => state.monthZoom);
   const landscape = useAppStore((state) => state.monthLandscape);
   const setLandscape = useAppStore((state) => state.setMonthLandscape);
   const canRotate = canRotateScreen();
@@ -102,6 +116,9 @@ export default function MonthScreen() {
   // The layout follows the screen as it is, not as asked: it may still be turning, or not turn.
   const { width, height } = useWindowDimensions();
   const lying = width > height;
+  // Lying down there are no store names: the closest level is the counts and figures.
+  const maxZoom = lying ? LANDSCAPE_MAX_ZOOM : MONTH_ZOOM_LEVELS[MONTH_ZOOM_LEVELS.length - 1];
+  const zoom = capZoom(savedZoom, maxZoom);
 
   const rotate = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -244,6 +261,7 @@ export default function MonthScreen() {
       summaries={summaries}
       direction={direction}
       zoom={zoom}
+      maxZoom={maxZoom}
       tasksByDay={tasksByDay}
       onSwipe={move}
       onZoom={changeZoom}
@@ -291,7 +309,7 @@ export default function MonthScreen() {
           {title}
           {arrow(1)}
           <View className="ml-2 flex-1">{monthTotals}</View>
-          <ZoomControl zoom={zoom} onZoom={changeZoom} />
+          <ZoomControl zoom={zoom} max={maxZoom} onZoom={changeZoom} />
           {rotateButton}
           {newVisitButton}
         </View>
@@ -334,7 +352,7 @@ export default function MonthScreen() {
 
       <View className="flex-row items-center justify-between gap-2 px-4 py-2">
         <TaskTypeLegend />
-        <ZoomControl zoom={zoom} onZoom={changeZoom} />
+        <ZoomControl zoom={zoom} max={maxZoom} onZoom={changeZoom} />
       </View>
 
       <View className="flex-1 px-1.5 pb-2">{grid}</View>

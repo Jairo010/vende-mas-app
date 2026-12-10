@@ -46,6 +46,8 @@ export interface AgendaMonthGridProps {
   /** Where the new month comes from: 1 the next one, -1 the previous one. */
   direction: 1 | -1;
   zoom: MonthZoom;
+  /** The closest level the pinch may reach. */
+  maxZoom?: MonthZoom;
   /** Each day's tasks in list order; read only when zoomed in. */
   tasksByDay: ReadonlyMap<DateKey, readonly VisitEntity[]>;
   onSwipe: (step: 1 | -1) => void;
@@ -66,6 +68,7 @@ export function AgendaMonthGrid({
   summaries,
   direction,
   zoom,
+  maxZoom,
   tasksByDay,
   onSwipe,
   onZoom,
@@ -97,14 +100,14 @@ export function AgendaMonthGrid({
         pinchScale.value = Math.min(Math.max(event.scale, 1 - PINCH_HINT), 1 + PINCH_HINT);
       })
       .onEnd((event) => {
-        const next = zoomFromPinch(zoom, event.scale);
+        const next = zoomFromPinch(zoom, event.scale, maxZoom);
         if (next !== zoom) onZoom(next);
       })
       .onFinalize(() => {
         pinchScale.value = withTiming(1, { duration: 160 });
       });
     return Gesture.Simultaneous(pinch, swipe);
-  }, [onSwipe, onZoom, zoom, pinchScale]);
+  }, [onSwipe, onZoom, zoom, maxZoom, pinchScale]);
 
   const detail = zoom === 'detail';
   const rows = weeks.map((week) => (

@@ -5,7 +5,13 @@ import { AgendaDaySheet } from '@/presentation/features/agenda/agenda-day-sheet'
 import { canRotateScreen } from '@/shared/hooks/use-screen-orientation';
 import { AgendaMonthGrid } from '@/presentation/features/agenda/agenda-month-grid';
 import { summarizeItems, type DaySummary } from '@/presentation/features/agenda/day-summary';
-import { stepZoom, zoomFromPinch, type MonthZoom } from '@/presentation/features/agenda/month-zoom';
+import {
+  capZoom,
+  LANDSCAPE_MAX_ZOOM,
+  stepZoom,
+  zoomFromPinch,
+  type MonthZoom,
+} from '@/presentation/features/agenda/month-zoom';
 
 jest.mock('react-native-gesture-handler', () => {
   const chain: Record<string, unknown> = {};
@@ -149,6 +155,13 @@ describe('month zoom (app ADR 0028)', () => {
     expect(stepZoom('detail', 1)).toBe('detail');
     expect(stepZoom('normal', -1)).toBe('glance');
     expect(stepZoom('glance', -1)).toBe('glance');
+  });
+
+  it('lying down, stops at the counts and figures, without store names', () => {
+    expect(capZoom('detail', LANDSCAPE_MAX_ZOOM)).toBe('normal');
+    expect(capZoom('glance', LANDSCAPE_MAX_ZOOM)).toBe('glance');
+    expect(stepZoom('normal', 1, LANDSCAPE_MAX_ZOOM)).toBe('normal');
+    expect(zoomFromPinch('normal', 1.5, LANDSCAPE_MAX_ZOOM)).toBe('normal');
   });
 
   it('changes level only on a clear pinch', () => {

@@ -13,3 +13,5 @@ export * from './agenda-day-sheet';
 export * from './use-agenda-month';
 export * from './agenda-day-overview';
 export * from './day-figures';
+export * from './agenda-day-panel';
+export * from './month-zoom';

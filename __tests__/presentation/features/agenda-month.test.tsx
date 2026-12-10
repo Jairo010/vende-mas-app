@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { VisitEntity, type VisitProps } from '@/core/entities/visit.entity';
+import { AgendaDayPanel } from '@/presentation/features/agenda/agenda-day-panel';
 import { AgendaDaySheet } from '@/presentation/features/agenda/agenda-day-sheet';
+import { canRotateScreen } from '@/shared/hooks/use-screen-orientation';
 import { AgendaMonthGrid } from '@/presentation/features/agenda/agenda-month-grid';
 import { summarizeItems, type DaySummary } from '@/presentation/features/agenda/day-summary';
 import { stepZoom, zoomFromPinch, type MonthZoom } from '@/presentation/features/agenda/month-zoom';
@@ -213,6 +215,7 @@ describe('AgendaDaySheet (app ADR 0028)', () => {
     await fireEvent.press(screen.getByTestId('day-task-pending'));
     await fireEvent.press(screen.getByTestId('agenda-day-sheet-open'));
 
+    expect(screen.getByText('Ver resumen')).toBeTruthy();
     expect(onOpenVisit).toHaveBeenCalledWith(expect.objectContaining({ id: 'pending' }));
     expect(onOpenDay).toHaveBeenCalledWith('2026-11-13');
   });
@@ -227,6 +230,39 @@ describe('AgendaDaySheet (app ADR 0028)', () => {
     await renderSheet('2026-11-18');
     expect(screen.getByText('Próximo día')).toBeTruthy();
     expect(screen.getByText('1 pendiente')).toBeTruthy();
-    expect(screen.getByText('Ver el día')).toBeTruthy();
+    expect(screen.getByText('Ver la tarea')).toBeTruthy();
+  });
+});
+
+describe('lying down (app ADR 0028)', () => {
+  it('shows the day pressed beside the month, closing on its X', async () => {
+    const onClose = jest.fn();
+    await render(
+      <AgendaDayPanel
+        date="2026-11-18"
+        today={TODAY}
+        summary={SUMMARIES.get('2026-11-18')}
+        visits={[]}
+        onClose={onClose}
+        onOpenDay={jest.fn()}
+        onOpenVisit={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Próximo día')).toBeTruthy();
+    expect(screen.getByText('1 pendiente')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('agenda-day-panel-close'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('turns only on an install that has the orientation library', () => {
+    expect(canRotateScreen()).toBe(true);
+
+    jest.isolateModules(() => {
+      jest.doMock('expo', () => ({ requireOptionalNativeModule: () => null }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const older = require('@/shared/hooks/use-screen-orientation');
+      expect(older.canRotateScreen()).toBe(false);
+    });
   });
 });

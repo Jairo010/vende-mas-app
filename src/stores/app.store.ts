@@ -15,6 +15,9 @@ interface AppState {
   /** The month view opens as close as the seller left it (app ADR 0028). */
   monthZoom: MonthZoom;
   setMonthZoom: (zoom: MonthZoom) => void;
+  /** The month view opens lying down, unless the seller turned it upright. */
+  monthLandscape: boolean;
+  setMonthLandscape: (landscape: boolean) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -24,6 +27,8 @@ export const useAppStore = create<AppState>()(
       setOnboardingCompleted: (completed) => set({ hasCompletedOnboarding: completed }),
       monthZoom: 'normal',
       setMonthZoom: (zoom) => set({ monthZoom: zoom }),
+      monthLandscape: true,
+      setMonthLandscape: (landscape) => set({ monthLandscape: landscape }),
     }),
     {
       name: 'app-storage',

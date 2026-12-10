@@ -49,7 +49,21 @@ from there.
   (`useAppStore.monthZoom`). Free zoom was left out: the cells would be cut or stretched instead
   of telling more.
 
+- **Lying down.** The month view opens in landscape (`expo-screen-orientation`, locked while
+  the screen is in focus; every other screen stays upright, also when going from the month into
+  a day or a task and back). A rotate button turns it upright and the choice is kept for next
+  time (`useAppStore.monthLandscape`). Lying down there is one short bar on top (back, month,
+  totals, zoom, rotate, "+") and, as there is neither room under the month nor height for a
+  sheet, the day pressed opens in a panel beside the month, which narrows and stays in view; its
+  X closes it. Cells wider than tall put the day and its counts on one line. The layout follows
+  the real window size, not the requested orientation.
+- **Older installs.** The orientation library is native: an APK built before it reports it
+  missing, and the month stays upright without the rotate button instead of failing
+  (`canRotateScreen`). The app stays `portrait` in `app.json`; the library's config plugin starts
+  iOS upright (`initialOrientation: PORTRAIT_UP`), to be checked on the first iOS build.
+
 ## Consequences
 
 - No API or web change.
-- Next step (same view): landscape.
+- Landscape needs a new APK (development and preview); it goes out with the receipts APK, after
+  the API is deployed.

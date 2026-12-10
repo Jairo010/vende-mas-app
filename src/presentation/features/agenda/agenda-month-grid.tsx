@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import Animated, {
@@ -66,6 +66,8 @@ export function AgendaMonthGrid({
   onPressDay,
 }: AgendaMonthGridProps) {
   const weeks = useMemo(() => weeksOf(month), [month]);
+  // Lying down, a day is wider than tall: its parts go side by side.
+  const [wide, setWide] = useState(false);
   const pinchScale = useSharedValue(1);
   const pinchStyle = useAnimatedStyle(() => ({ transform: [{ scale: pinchScale.value }] }));
 
@@ -112,6 +114,7 @@ export function AgendaMonthGrid({
           summary={summaries.get(date)}
           zoom={zoom}
           tasks={detail ? tasksByDay.get(date) : undefined}
+          wide={wide && !detail}
           onPress={onPressDay}
         />
       ))}
@@ -126,6 +129,10 @@ export function AgendaMonthGrid({
           key={month}
           entering={(direction === 1 ? SlideInRight : SlideInLeft).duration(SLIDE_MS)}
           className="flex-1"
+          onLayout={({ nativeEvent }) => {
+            const { width, height } = nativeEvent.layout;
+            setWide(width / 7 > height / weeks.length);
+          }}
         >
           {detail ? (
             <ScrollView testID="agenda-month-scroll" showsVerticalScrollIndicator={false}>

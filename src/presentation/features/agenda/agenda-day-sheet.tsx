@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
-import { CalendarDays, ListChecks } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, ListChecks } from 'lucide-react-native';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
@@ -15,36 +15,34 @@ import { TASK_TYPE_ORDER, TaskTypeCount } from './task-type-count';
 
 const t = es.agenda.dayCard;
 const s = es.agenda.month.sheet;
+const p = es.agenda.dayPanel;
 
-export interface AgendaDaySheetProps {
-  /** The day pressed; null closes the sheet. */
-  date: DateKey | null;
+export interface AgendaDayDetailsProps {
+  date: DateKey;
   today: DateKey;
   summary: DaySummary | undefined;
-  /** The month's own tasks: the sheet lists the ones of its day. */
+  /** The month's own tasks: only the ones of `date` are listed. */
   visits: readonly VisitEntity[];
-  onClose: () => void;
   onOpenDay: (date: DateKey) => void;
   onOpenVisit: (visit: VisitEntity) => void;
 }
 
 /**
- * What a day of the month view holds, over the month: a past day's results and what was done,
- * today's progress, or the tasks waiting on a later day. It leads to the day's own screen.
+ * What a day of the month view holds: a past day's results and what was done, today's progress,
+ * or the tasks waiting on a later day, and the way to the day's own screen. Shown in a sheet
+ * upright and in a side panel lying down.
  */
-export function AgendaDaySheet({
+export function AgendaDayDetails({
   date,
   today,
   summary,
   visits,
-  onClose,
   onOpenDay,
   onOpenVisit,
-}: AgendaDaySheetProps) {
+}: AgendaDayDetailsProps) {
   const colors = useThemeColors();
-  const tense = date ? dayTense(date, today) : 'future';
+  const tense = dayTense(date, today);
   const tasks = useMemo(() => {
-    if (!date) return { pending: [], done: [] };
     const split = splitDayTasks(
       visits.filter((visit) => toDateKey(visit.scheduledAt) === date),
       date,
@@ -52,63 +50,75 @@ export function AgendaDaySheet({
     return { pending: split.sections.flatMap((section) => section.visits), done: split.done };
   }, [date, visits]);
   const listed = tasks.pending.length + tasks.done.length;
+  const Icon = tense === 'today' ? ListChecks : tense === 'past' ? ClipboardList : CalendarDays;
+  const label =
+    tense === 'today'
+      ? s.openToday
+      : tense === 'past'
+        ? p.viewSummary
+        : p.viewTasks(summary?.total ?? listed);
 
+  return (
+    <View className="gap-4">
+      {summary ? (
+        <View className="gap-3">
+          <View className="flex-row flex-wrap gap-1.5">
+            {TASK_TYPE_ORDER.filter((type) => summary.byType[type] > 0).map((type) => (
+              <TaskTypeCount key={type} type={type} count={summary.byType[type]} />
+            ))}
+          </View>
+          <DayFigures summary={summary} tense={tense} />
+        </View>
+      ) : (
+        <Text className="text-sm text-muted-foreground">{t.noTasks}</Text>
+      )}
+
+      <Button
+        testID="agenda-day-sheet-open"
+        leftIcon={<Icon size={18} color={colors.primaryForeground} />}
+        onPress={() => onOpenDay(date)}
+      >
+        {label}
+      </Button>
+
+      {listed > 0 ? (
+        <View className="gap-2">
+          <Text className="text-xs font-semibold uppercase text-muted-foreground">
+            {s.tasksTitle(listed)}
+          </Text>
+          {tasks.pending.map((visit) => (
+            <DayTaskCard key={visit.id} visit={visit} onPress={onOpenVisit} />
+          ))}
+          {tasks.done.map((visit) => (
+            <DayTaskCard key={visit.id} visit={visit} />
+          ))}
+        </View>
+      ) : summary ? (
+        <Text className="text-xs text-muted-foreground">{s.notOnPhone}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+export interface AgendaDaySheetProps extends Omit<AgendaDayDetailsProps, 'date'> {
+  /** The day pressed; null closes the sheet. */
+  date: DateKey | null;
+  onClose: () => void;
+}
+
+/** The day pressed in the month view, over the month (upright). */
+export function AgendaDaySheet({ date, today, onClose, ...rest }: AgendaDaySheetProps) {
   return (
     <BottomSheet
       open={date !== null}
       onClose={onClose}
       title={date ? formatDayLabel(date) : undefined}
-      description={s.tense[tense]}
+      description={s.tense[date ? dayTense(date, today) : 'future']}
       snapPoints={['60%', '92%']}
       scrollable
       testID="agenda-day-sheet"
     >
-      {date ? (
-        <View className="gap-4">
-          {summary ? (
-            <View className="gap-3">
-              <View className="flex-row flex-wrap gap-1.5">
-                {TASK_TYPE_ORDER.filter((type) => summary.byType[type] > 0).map((type) => (
-                  <TaskTypeCount key={type} type={type} count={summary.byType[type]} />
-                ))}
-              </View>
-              <DayFigures summary={summary} tense={tense} />
-            </View>
-          ) : (
-            <Text className="text-sm text-muted-foreground">{t.noTasks}</Text>
-          )}
-
-          <Button
-            testID="agenda-day-sheet-open"
-            leftIcon={
-              tense === 'today' ? (
-                <ListChecks size={18} color={colors.primaryForeground} />
-              ) : (
-                <CalendarDays size={18} color={colors.primaryForeground} />
-              )
-            }
-            onPress={() => onOpenDay(date)}
-          >
-            {tense === 'today' ? s.openToday : s.openDay}
-          </Button>
-
-          {listed > 0 ? (
-            <View className="gap-2">
-              <Text className="text-xs font-semibold uppercase text-muted-foreground">
-                {s.tasksTitle(listed)}
-              </Text>
-              {tasks.pending.map((visit) => (
-                <DayTaskCard key={visit.id} visit={visit} onPress={onOpenVisit} />
-              ))}
-              {tasks.done.map((visit) => (
-                <DayTaskCard key={visit.id} visit={visit} />
-              ))}
-            </View>
-          ) : summary ? (
-            <Text className="text-xs text-muted-foreground">{s.notOnPhone}</Text>
-          ) : null}
-        </View>
-      ) : null}
+      {date ? <AgendaDayDetails date={date} today={today} {...rest} /> : null}
     </BottomSheet>
   );
 }

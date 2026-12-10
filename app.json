@@ -45,6 +45,12 @@
       ],
       "expo-secure-store",
       [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
+      [
         "expo-font",
         {
           "ios": {

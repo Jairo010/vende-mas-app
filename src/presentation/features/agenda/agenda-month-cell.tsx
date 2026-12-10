@@ -56,7 +56,7 @@ function Stores({ tasks }: { tasks: readonly VisitEntity[] }) {
 /** Far away: one dot per kind of task the day has. */
 function Dots({ summary }: { summary: DaySummary }) {
   return (
-    <View className="mt-1 flex-row flex-wrap gap-0.5">
+    <View className="mt-1 flex-row flex-wrap gap-0.5 self-start">
       {TASK_TYPE_ORDER.filter((type) => summary.byType[type] > 0).map((type) => (
         <View key={type} className={`h-1.5 w-1.5 rounded-full ${TYPE_BG[type]}`} />
       ))}
@@ -71,11 +71,19 @@ function toneOf(summary: DaySummary | undefined, tense: DayTense): string {
 }
 
 /** Past: success and failure. Today: compliance. Later: what waits. */
-function Outcome({ summary, tense }: { summary: DaySummary; tense: DayTense }) {
+function Outcome({
+  summary,
+  tense,
+  wide,
+}: {
+  summary: DaySummary;
+  tense: DayTense;
+  wide: boolean;
+}) {
   if (tense === 'past') {
     if (!summary.results) return null;
     return (
-      <View>
+      <View className={wide ? 'flex-row gap-1.5' : ''}>
         <Text className="text-[10px] font-bold text-success" numberOfLines={1}>
           ✓{summary.results.success}%
         </Text>
@@ -133,6 +141,8 @@ export interface AgendaMonthCellProps {
   zoom?: MonthZoom;
   /** The day's tasks in the order they are listed; only used when zoomed in. */
   tasks?: readonly VisitEntity[];
+  /** Wider than tall (lying down): the day and its counts share a line. */
+  wide?: boolean;
   onPress: (date: DateKey) => void;
 }
 
@@ -147,6 +157,7 @@ export function AgendaMonthCell({
   summary,
   zoom = 'normal',
   tasks = [],
+  wide = false,
   onPress,
 }: AgendaMonthCellProps) {
   const tense = dayTense(date, today);
@@ -163,34 +174,36 @@ export function AgendaMonthCell({
         isToday ? 'border-2 border-primary' : 'border-border'
       } ${toneOf(summary, tense)} ${outside ? 'opacity-40' : ''}`}
     >
-      <View
-        className={`h-6 w-6 items-center justify-center rounded-full ${isToday ? 'bg-primary' : ''}`}
-      >
-        <Text
-          className={`text-xs font-bold ${isToday ? 'text-primary-foreground' : 'text-foreground'}`}
+      <View className={wide ? 'flex-row items-center gap-1.5' : ''}>
+        <View
+          className={`h-6 w-6 items-center justify-center rounded-full ${isToday ? 'bg-primary' : ''}`}
         >
-          {Number(date.slice(8, 10))}
-        </Text>
-      </View>
-
-      {summary && zoom === 'glance' ? <Dots summary={summary} /> : null}
-
-      {zoom !== 'glance' ? (
-        <View className="mt-0.5 flex-row flex-wrap gap-x-1">
-          {types.map((type) => (
-            <Text key={type} className={`text-[11px] font-bold ${TYPE_TEXT[type]}`}>
-              {summary!.byType[type]}
-              {t.letters[type]}
-            </Text>
-          ))}
+          <Text
+            className={`text-xs font-bold ${isToday ? 'text-primary-foreground' : 'text-foreground'}`}
+          >
+            {Number(date.slice(8, 10))}
+          </Text>
         </View>
-      ) : null}
+
+        {summary && zoom === 'glance' ? <Dots summary={summary} /> : null}
+
+        {zoom !== 'glance' ? (
+          <View className={`${wide ? 'flex-1' : 'mt-0.5'} flex-row flex-wrap gap-x-1`}>
+            {types.map((type) => (
+              <Text key={type} className={`text-[11px] font-bold ${TYPE_TEXT[type]}`}>
+                {summary!.byType[type]}
+                {t.letters[type]}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </View>
 
       {zoom === 'detail' && tasks.length > 0 ? <Stores tasks={tasks} /> : null}
 
       {summary && zoom !== 'glance' ? (
         <View className="mt-auto pt-0.5">
-          <Outcome summary={summary} tense={tense} />
+          <Outcome summary={summary} tense={tense} wide={wide} />
         </View>
       ) : null}
     </Pressable>

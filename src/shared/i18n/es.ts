@@ -172,6 +172,8 @@ export const es = {
       zoomOut: 'Alejar',
       zoomLevel: { glance: 'Vista general', normal: 'Vista normal', detail: 'Con locales' },
       totals: 'Total del mes',
+      rotateLying: 'Ver en horizontal',
+      rotateUpright: 'Ver en vertical',
       sheet: {
         tense: { past: 'Día pasado', today: 'Hoy', future: 'Próximo día' },
         success: 'Éxito',

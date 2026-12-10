@@ -1,13 +1,22 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, Minus, Plus, ZoomIn } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  RotateCw,
+  ZoomIn,
+} from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import type { VisitType } from '@/core/types/visit.types';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { formatMonthTitle } from '@/presentation/components/ui/month-grid';
+import { AgendaDayPanel } from '@/presentation/features/agenda/agenda-day-panel';
 import { AgendaDaySheet } from '@/presentation/features/agenda/agenda-day-sheet';
 import { AgendaMonthGrid } from '@/presentation/features/agenda/agenda-month-grid';
 import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
@@ -27,6 +36,7 @@ import {
   type DateKey,
   type MonthKey,
 } from '@/shared/utils/date';
+import { canRotateScreen, useScreenOrientation } from '@/shared/hooks/use-screen-orientation';
 import { useAppStore } from '@/stores/app.store';
 import { useThemeColors } from '@/theme';
 
@@ -71,7 +81,8 @@ function ZoomControl({ zoom, onZoom }: { zoom: MonthZoom; onZoom: (zoom: MonthZo
 /**
  * The seller's whole month in one view: every day with its tasks by type and how it went or is
  * going (app ADR 0028). Swipe or use the arrows to change month; pressing a day shows it in a
- * sheet, from where its own screen opens.
+ * sheet (upright) or a side panel (lying down), from where its own screen opens. It opens lying
+ * down unless the seller turned it upright last time.
  */
 export default function MonthScreen() {
   const router = useRouter();
@@ -83,6 +94,18 @@ export default function MonthScreen() {
   const [selected, setSelected] = useState<DateKey | null>(null);
   const { today, visits, summaries } = useAgendaMonth(month);
   const zoom = useAppStore((state) => state.monthZoom);
+  const landscape = useAppStore((state) => state.monthLandscape);
+  const setLandscape = useAppStore((state) => state.setMonthLandscape);
+  const canRotate = canRotateScreen();
+  useScreenOrientation(canRotate && landscape);
+  // The layout follows the screen as it is, not as asked: it may still be turning, or not turn.
+  const { width, height } = useWindowDimensions();
+  const lying = width > height;
+
+  const rotate = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setLandscape(!landscape);
+  };
   const setZoom = useAppStore((state) => state.setMonthZoom);
 
   const changeZoom = useCallback(
@@ -142,70 +165,168 @@ export default function MonthScreen() {
     router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } });
   };
 
+  const newVisitButton = (
+    // Only the "+": the grid needs the room (its name is read aloud).
+    <Pressable
+      testID="month-new-visit"
+      accessibilityRole="button"
+      accessibilityLabel={es.agenda.newVisit}
+      onPress={() => router.push({ pathname: '/(app)/visit/new', params: { date: today } })}
+      hitSlop={8}
+      className="h-10 w-10 items-center justify-center rounded-xl bg-primary active:opacity-80"
+    >
+      <Plus size={22} color={colors.primaryForeground} />
+    </Pressable>
+  );
+
+  const rotateButton = canRotate ? (
+    <Pressable
+      testID="month-rotate"
+      accessibilityRole="button"
+      accessibilityLabel={landscape ? m.rotateUpright : m.rotateLying}
+      onPress={rotate}
+      hitSlop={8}
+      className="h-10 w-10 items-center justify-center rounded-xl border border-border active:bg-muted"
+    >
+      <RotateCw size={18} color={colors.foreground} />
+    </Pressable>
+  ) : null;
+
+  const arrow = (step: 1 | -1) => (
+    <Pressable
+      testID={step === 1 ? 'month-next' : 'month-previous'}
+      accessibilityRole="button"
+      accessibilityLabel={step === 1 ? es.agenda.nextMonth : es.agenda.previousMonth}
+      onPress={() => move(step)}
+      hitSlop={8}
+      className="h-10 w-10 items-center justify-center rounded-xl active:bg-muted"
+    >
+      {step === 1 ? (
+        <ChevronRight size={20} color={colors.foreground} />
+      ) : (
+        <ChevronLeft size={20} color={colors.foreground} />
+      )}
+    </Pressable>
+  );
+
+  const title = (
+    <View className="flex-row items-center gap-2">
+      <Text testID="month-title" className="text-lg font-bold text-foreground">
+        {formatMonthTitle(month)}
+      </Text>
+      {monthOf(today) !== month ? (
+        <Pressable
+          testID="month-go-today"
+          accessibilityRole="button"
+          onPress={goToToday}
+          hitSlop={8}
+          className="rounded-full border border-border px-3 py-1 active:bg-muted"
+        >
+          <Text className="text-xs font-semibold text-foreground">{es.agenda.goToToday}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
+  const monthTotals = (
+    <View testID="month-totals" accessibilityLabel={m.totals} className="flex-row gap-1">
+      {TASK_TYPE_ORDER.filter((type) => totals[type] > 0).map((type) => (
+        <TaskTypeCount key={type} type={type} count={totals[type]} />
+      ))}
+    </View>
+  );
+
+  const grid = (
+    <AgendaMonthGrid
+      month={month}
+      today={today}
+      summaries={summaries}
+      direction={direction}
+      zoom={zoom}
+      tasksByDay={tasksByDay}
+      onSwipe={move}
+      onZoom={changeZoom}
+      onPressDay={(date) => {
+        Haptics.selectionAsync().catch(() => {});
+        setSelected(date);
+      }}
+    />
+  );
+
+  const dayProps = {
+    today,
+    visits,
+    onOpenDay: openDay,
+    onOpenVisit: openVisit,
+    onClose: () => setSelected(null),
+  };
+
+  if (lying) {
+    // Lying down: one short bar on top, and the day pressed beside the month (no room under it).
+    return (
+      <View
+        className="flex-1 bg-background"
+        style={{
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
+      >
+        <View className="flex-row items-center gap-1 px-2 py-1">
+          <Pressable
+            testID="month-back"
+            accessibilityRole="button"
+            accessibilityLabel={es.common.back}
+            onPress={() => router.back()}
+            hitSlop={8}
+            className="h-10 w-10 items-center justify-center rounded-xl active:bg-muted"
+          >
+            <ArrowLeft size={20} color={colors.foreground} />
+          </Pressable>
+          {arrow(-1)}
+          {title}
+          {arrow(1)}
+          <View className="ml-2 flex-1">{monthTotals}</View>
+          <ZoomControl zoom={zoom} onZoom={changeZoom} />
+          {rotateButton}
+          {newVisitButton}
+        </View>
+        <View className="flex-1 flex-row">
+          <View className="flex-1 px-1.5 pb-1">{grid}</View>
+          {selected ? (
+            <AgendaDayPanel
+              key={selected}
+              date={selected}
+              summary={summaries.get(selected)}
+              {...dayProps}
+            />
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
       <ScreenHeader
         title={m.title}
         onBack={() => router.back()}
         rightElement={
-          // Only the "+": the grid needs the room (its name is read aloud).
-          <Pressable
-            testID="month-new-visit"
-            accessibilityRole="button"
-            accessibilityLabel={es.agenda.newVisit}
-            onPress={() => router.push({ pathname: '/(app)/visit/new', params: { date: today } })}
-            hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-xl bg-primary active:opacity-80"
-          >
-            <Plus size={22} color={colors.primaryForeground} />
-          </Pressable>
+          <View className="flex-row gap-2">
+            {rotateButton}
+            {newVisitButton}
+          </View>
         }
       />
 
       <View className="flex-row items-center justify-between px-3 pt-2">
-        <Pressable
-          testID="month-previous"
-          accessibilityRole="button"
-          accessibilityLabel={es.agenda.previousMonth}
-          onPress={() => move(-1)}
-          hitSlop={8}
-          className="h-10 w-10 items-center justify-center rounded-xl active:bg-muted"
-        >
-          <ChevronLeft size={20} color={colors.foreground} />
-        </Pressable>
+        {arrow(-1)}
         <View className="items-center gap-1">
-          <View className="flex-row items-center gap-2">
-            <Text testID="month-title" className="text-lg font-bold text-foreground">
-              {formatMonthTitle(month)}
-            </Text>
-            {monthOf(today) !== month ? (
-              <Pressable
-                testID="month-go-today"
-                accessibilityRole="button"
-                onPress={goToToday}
-                hitSlop={8}
-                className="rounded-full border border-border px-3 py-1 active:bg-muted"
-              >
-                <Text className="text-xs font-semibold text-foreground">{es.agenda.goToToday}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <View testID="month-totals" accessibilityLabel={m.totals} className="flex-row gap-1">
-            {TASK_TYPE_ORDER.filter((type) => totals[type] > 0).map((type) => (
-              <TaskTypeCount key={type} type={type} count={totals[type]} />
-            ))}
-          </View>
+          {title}
+          {monthTotals}
         </View>
-        <Pressable
-          testID="month-next"
-          accessibilityRole="button"
-          accessibilityLabel={es.agenda.nextMonth}
-          onPress={() => move(1)}
-          hitSlop={8}
-          className="h-10 w-10 items-center justify-center rounded-xl active:bg-muted"
-        >
-          <ChevronRight size={20} color={colors.foreground} />
-        </Pressable>
+        {arrow(1)}
       </View>
 
       <View className="flex-row items-center justify-between gap-2 px-4 py-2">
@@ -213,31 +334,12 @@ export default function MonthScreen() {
         <ZoomControl zoom={zoom} onZoom={changeZoom} />
       </View>
 
-      <View className="flex-1 px-1.5 pb-2">
-        <AgendaMonthGrid
-          month={month}
-          today={today}
-          summaries={summaries}
-          direction={direction}
-          zoom={zoom}
-          tasksByDay={tasksByDay}
-          onSwipe={move}
-          onZoom={changeZoom}
-          onPressDay={(date) => {
-            Haptics.selectionAsync().catch(() => {});
-            setSelected(date);
-          }}
-        />
-      </View>
+      <View className="flex-1 px-1.5 pb-2">{grid}</View>
 
       <AgendaDaySheet
         date={selected}
-        today={today}
         summary={selected ? summaries.get(selected) : undefined}
-        visits={visits}
-        onClose={() => setSelected(null)}
-        onOpenDay={openDay}
-        onOpenVisit={openVisit}
+        {...dayProps}
       />
     </View>
   );

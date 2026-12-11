@@ -6,6 +6,7 @@ import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useVisits } from '@/application/hooks/visits/use-visits';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
@@ -25,6 +26,7 @@ export default function HistoryScreen() {
   const params = useLocalSearchParams<{ date?: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const today = todayKey();
   const date = params.date ?? today;
   const { user } = useAuthSession();
@@ -81,7 +83,9 @@ export default function HistoryScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1, paddingBottom: bottomPadding }}
+      >
         {isLoading ? (
           <>
             <Skeleton className="h-24" />
@@ -96,6 +100,7 @@ export default function HistoryScreen() {
           done.map((visit) => <VisitCard key={visit.id} visit={visit} onPress={openVisit} />)
         )}
       </ScrollView>
+      <BottomEdge />
     </View>
   );
 }

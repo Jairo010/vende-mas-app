@@ -1,23 +1,31 @@
 import { useEffect, useRef } from 'react';
 import { Stack, useRootNavigationState, useRouter } from 'expo-router';
+import { useDevicePermissions } from '@/application/hooks/device/use-device-permissions';
 import { useSyncRunner } from '@/application/hooks/sync/use-sync-runner';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 
 /**
- * A finished visit without its next one holds the seller (app ADR 0015): reopening the app takes
- * them back to it, once, as soon as navigation is ready.
+ * Once navigation is ready, on entering the signed-in area:
+ * - a finished visit without its next one holds the seller (app ADR 0015): the app takes them
+ *   back to it;
+ * - then, while a phone permission was never asked, the permissions screen comes on top
+ *   (app ADR 0031).
  */
-function usePendingFollowUp() {
+function useOpeningScreens() {
   const router = useRouter();
   const ready = Boolean(useRootNavigationState()?.key);
   const opened = useRef(false);
+  const { unasked } = useDevicePermissions();
 
   useEffect(() => {
     if (!ready || opened.current) return;
     opened.current = true;
     const visitId = useVisitDraftStore.getState().pendingFollowUpId;
     if (visitId) router.push({ pathname: '/(app)/visit/[id]', params: { id: visitId } });
-  }, [ready, router]);
+    void unasked().then((permissions) => {
+      if (permissions.length > 0) router.push('/(app)/permissions');
+    });
+  }, [ready, router, unasked]);
 }
 
 /**
@@ -26,7 +34,7 @@ function usePendingFollowUp() {
  */
 export default function AppLayout() {
   useSyncRunner();
-  usePendingFollowUp();
+  useOpeningScreens();
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -45,6 +53,7 @@ export default function AppLayout() {
       <Stack.Screen name="collections" />
       <Stack.Screen name="payment/new" options={{ presentation: 'modal' }} />
       <Stack.Screen name="payment/[id]" />
+      <Stack.Screen name="permissions" options={{ presentation: 'modal', gestureEnabled: false }} />
     </Stack>
   );
 }

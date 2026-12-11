@@ -8,6 +8,7 @@ import { useReceivable } from '@/application/hooks/collections/use-receivable';
 import { usePhotoSource } from '@/application/hooks/files/use-photo-source';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
@@ -33,6 +34,7 @@ export default function PaymentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const { payment, isLoading } = usePayment(id);
   const { payments: parts } = useReceiptPayments(payment?.receiptId);
   const { receivable } = useReceivable(payment?.receivableId);
@@ -79,7 +81,7 @@ export default function PaymentDetailScreen() {
         subtitle={payment.customerName ?? undefined}
         onBack={goBack}
       />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPadding }}>
         <Card className="items-center gap-2 p-5">
           <View className="h-12 w-12 items-center justify-center rounded-2xl bg-muted">
             <Icon size={22} color={colors.foreground} />
@@ -185,6 +187,7 @@ export default function PaymentDetailScreen() {
           />
         ) : null}
       </ScrollView>
+      <BottomEdge />
     </View>
   );
 }

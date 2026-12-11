@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Crosshair, MapPin, Navigation } from 'lucide-react-native';
 import { useCurrentLocation } from '@/application/hooks/device/use-current-location';
+import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 import { useSetCustomerLocation } from '@/application/hooks/customers/use-set-customer-location';
 import type { CustomerEntity } from '@/core/entities/customer.entity';
 import type { GeoPoint } from '@/core/types/geo.types';
@@ -31,11 +32,13 @@ export interface CustomerLocationCardProps {
 export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCardProps) {
   const colors = useThemeColors();
   const { capture, isCapturing } = useCurrentLocation();
+  const allowedTo = usePermissionGate();
   const { setLocation, isPending } = useSetCustomerLocation();
   const [reading, setReading] = useState<GeoPoint | null>(null);
   const hasLocation = customer.hasLocation();
 
   const read = async () => {
+    if (!(await allowedTo('location', 'storeLocation'))) return;
     const result = await capture();
     if (!result.ok) {
       notify.error(t.failures[result.reason]);

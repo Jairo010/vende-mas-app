@@ -1,7 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PackageX, Pencil } from 'lucide-react-native';
 import { useOrder } from '@/application/hooks/orders/use-order';
 import { useReceivable } from '@/application/hooks/collections/use-receivable';
@@ -9,6 +8,7 @@ import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useVisit } from '@/application/hooks/visits/use-visit';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
@@ -40,7 +40,7 @@ export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
-  const insets = useSafeAreaInsets();
+  const bottomPadding = useBottomScrollPadding();
   const modules = useCompanyModules();
   const { order, isLoading } = useOrder(id);
   // The order's account receivable shares its id.
@@ -103,7 +103,7 @@ export default function OrderDetailScreen() {
         contentContainerStyle={{
           padding: 16,
           gap: 16,
-          paddingBottom: 32 + (editable ? 0 : insets.bottom),
+          paddingBottom: editable ? 32 : bottomPadding,
         }}
       >
         <Card className="p-4">
@@ -243,7 +243,9 @@ export default function OrderDetailScreen() {
             {es.orders.edit.action}
           </Button>
         </StickyFooter>
-      ) : null}
+      ) : (
+        <BottomEdge />
+      )}
     </View>
   );
 }

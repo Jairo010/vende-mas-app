@@ -6,6 +6,7 @@ import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { PAYMENT_METHODS, type PaymentMethod } from '@/core/types/collection.types';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
@@ -39,6 +40,7 @@ function rangeOf(period: Period): { from: string; to: string } {
 export default function CollectionsScreen() {
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const [period, setPeriod] = useState<Period>('TODAY');
   const filter = useMemo(() => rangeOf(period), [period]);
   const { payments, isLoading } = usePayments(filter);
@@ -65,7 +67,7 @@ export default function CollectionsScreen() {
       <FlatList
         data={payments}
         keyExtractor={(payment) => payment.id}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: bottomPadding }}
         ListHeaderComponent={
           <View className="gap-4 p-4">
             <SegmentedControl options={PERIODS} value={period} onChange={setPeriod} />
@@ -129,6 +131,7 @@ export default function CollectionsScreen() {
           )
         }
       />
+      <BottomEdge />
     </View>
   );
 }

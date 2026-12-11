@@ -84,6 +84,9 @@ jest.mock('expo-router', () => ({
 
 // Mock expo-location
 jest.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: jest
+    .fn()
+    .mockResolvedValue({ status: 'granted', granted: true, canAskAgain: true }),
   requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   getCurrentPositionAsync: jest.fn().mockResolvedValue({
     coords: {
@@ -109,6 +112,9 @@ jest.mock('expo-location', () => ({
 
 // Mock expo-image-picker
 jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest
+    .fn()
+    .mockResolvedValue({ status: 'granted', granted: true, canAskAgain: true }),
   requestCameraPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   requestMediaLibraryPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   launchCameraAsync: jest.fn().mockResolvedValue({

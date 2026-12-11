@@ -18,6 +18,7 @@ import { useOrders } from '@/application/hooks/orders/use-orders';
 import { useCustomerVisits } from '@/application/hooks/visits/use-customer-visits';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { Avatar } from '@/presentation/components/ui/avatar';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
@@ -63,6 +64,7 @@ export default function CustomerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const modules = useCompanyModules();
   const { customer, isLoading } = useCustomer(id);
   const { zones } = useZones();
@@ -102,7 +104,7 @@ export default function CustomerDetailScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader title={es.customers.detailTitle} onBack={goBack} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPadding }}>
         <Card className="overflow-hidden p-0">
           {photo ? (
             <Image
@@ -235,6 +237,7 @@ export default function CustomerDetailScreen() {
           }
         />
       </ScrollView>
+      <BottomEdge />
     </View>
   );
 }

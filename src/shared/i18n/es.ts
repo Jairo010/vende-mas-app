@@ -1011,6 +1011,47 @@ export const es = {
     collections: 'Mis cobros',
     collectionsDescription: 'Lo cobrado hoy, por forma de pago',
   },
+  permissions: {
+    onboarding: {
+      title: 'Antes de empezar',
+      description:
+        'Para trabajar en la calle la app necesita estos permisos del teléfono. Te los pedirá ahora, uno por uno.',
+      continue: 'Continuar',
+    },
+    items: {
+      location: {
+        title: 'Ubicación',
+        description:
+          'Registra el inicio y el fin de cada visita, la ubicación de los locales y tu ruta del día.',
+      },
+      camera: {
+        title: 'Cámara',
+        description: 'Fotos del local y de los comprobantes de pago.',
+      },
+    },
+    requiredTitle: {
+      location: 'Activa la ubicación',
+      camera: 'Activa la cámara',
+    },
+    names: {
+      location: 'la ubicación',
+      camera: 'la cámara',
+    },
+    actions: {
+      startVisit: 'iniciar la visita',
+      finishVisit: 'terminar la visita',
+      storeLocation: 'guardar la ubicación del local',
+      route: 'ver la ruta óptima',
+      photo: 'tomar la foto',
+    },
+    deniedMessage: (action: string, name: string) =>
+      `Para ${action} necesitas permitir que la app use ${name}.`,
+    blockedMessage: (action: string, name: string) =>
+      `Para ${action} necesitas permitir que la app use ${name}. Actívalo en los ajustes del teléfono, en Permisos.`,
+    allow: 'Permitir',
+    openSettings: 'Abrir ajustes',
+    cancel: 'Cancelar',
+  },
 } as const;
 
 export type TranslationKey = typeof es;

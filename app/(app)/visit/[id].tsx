@@ -33,6 +33,7 @@ import {
 } from '@/core/types/visit.types';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { notify } from '@/presentation/components/feedback/toast';
 import { Button } from '@/presentation/components/ui/button';
@@ -41,6 +42,7 @@ import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
+import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 import { CancelVisitSheet } from '@/presentation/features/visits/cancel-visit-sheet';
 import { PostponeVisitSheet } from '@/presentation/features/visits/postpone-visit-sheet';
 import { CheckpointCard } from '@/presentation/features/visits/checkpoint-card';
@@ -74,6 +76,7 @@ export default function VisitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const now = useNow();
   const { user, isAdmin, isSupervisor, canSeeLocationTracking } = useAuthSession();
 
@@ -98,6 +101,7 @@ export default function VisitScreen() {
   const { postponeVisit, isPending: isPostponing } = usePostponeVisit();
   const { visits: customerVisits } = useCustomerVisits(visit?.customerId);
   const photo = useStorePhotoCapture();
+  const allowedTo = usePermissionGate();
   const receivablesFilter = useMemo(
     () => ({ customerId: visit?.customerId, onlyOpen: true }),
     [visit?.customerId],
@@ -214,6 +218,7 @@ export default function VisitScreen() {
       notify.error(new VisitAlreadyInProgressError(inProgress.id));
       return;
     }
+    if (!(await allowedTo('location', 'startVisit'))) return;
     try {
       const { reading } = await checkIn(visit.id);
       if (reading.ok || !canSeeLocationTracking) notify.success(es.visits.toasts.started);
@@ -244,6 +249,7 @@ export default function VisitScreen() {
   const complete = async (loss?: CustomerLoss) => {
     if (!draft.outcome) return;
     const lost = losesCustomer(draft.failureReason);
+    if (!(await allowedTo('location', 'finishVisit'))) return;
     try {
       const { visit: closed, reading } = await checkOut(visit.id, {
         outcome: draft.outcome,
@@ -287,6 +293,7 @@ export default function VisitScreen() {
   };
 
   const takePhoto = async () => {
+    if (!(await allowedTo('camera', 'photo'))) return;
     try {
       const uri = await photo.capture();
       if (!uri) return;
@@ -388,7 +395,13 @@ export default function VisitScreen() {
       />
 
       <View className="flex-1">
-        <KeyboardFormScroll contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
+        <KeyboardFormScroll
+          contentContainerStyle={{
+            padding: 16,
+            gap: 16,
+            paddingBottom: footer ? 32 : bottomPadding,
+          }}
+        >
           {visit.status !== 'CANCELLED' ? (
             <Card className="px-4 py-3">
               <VisitSteps status={visit.status} />
@@ -584,7 +597,7 @@ export default function VisitScreen() {
           ) : null}
         </KeyboardFormScroll>
 
-        {footer ? <StickyFooter>{footer}</StickyFooter> : null}
+        {footer ? <StickyFooter>{footer}</StickyFooter> : <BottomEdge />}
       </View>
 
       <RescheduleVisitSheet

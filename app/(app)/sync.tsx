@@ -2,6 +2,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { usePendingOperations } from '@/application/hooks/sync/use-pending-operations';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Card } from '@/presentation/components/ui/card';
 import { SyncOperationRow } from '@/presentation/features/sync/sync-operation-row';
@@ -14,6 +15,7 @@ import { useAppRouter } from '@/shared/hooks/use-app-router';
 export default function SyncScreen() {
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const { operations } = usePendingOperations();
   const { syncNow, isSyncing } = useSyncNow();
 
@@ -22,7 +24,7 @@ export default function SyncScreen() {
       <ScreenHeader title={es.sync.title} onBack={() => router.back()} />
       <OfflineBanner />
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPadding }}
         refreshControl={
           <RefreshControl
             refreshing={isSyncing}
@@ -47,6 +49,7 @@ export default function SyncScreen() {
           ))}
         </Card>
       </ScrollView>
+      <BottomEdge />
     </View>
   );
 }

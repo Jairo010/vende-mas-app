@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapPinOff, Maximize2, Minimize2, Route } from 'lucide-react-native';
 import { useRoutePlan } from '@/application/hooks/route/use-route-plan';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Card } from '@/presentation/components/ui/card';
@@ -31,6 +33,8 @@ export default function RouteScreen() {
   const params = useLocalSearchParams<{ date?: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const bottomPadding = useBottomScrollPadding();
   const date = params.date ?? todayKey();
   const {
     plan,
@@ -116,7 +120,9 @@ export default function RouteScreen() {
         ) : null}
 
         {showMap && mapExpanded ? null : (
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}>
+          <ScrollView
+            contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: bottomPadding }}
+          >
             {isPreview ? <AlertBanner variant="info" message={es.route.preview} /> : null}
 
             {plan && !isPreview ? (
@@ -187,7 +193,11 @@ export default function RouteScreen() {
   })();
 
   return (
-    <View className="flex-1 bg-background">
+    // The map spread over the screen stops above the phone's buttons; the list fades out there.
+    <View
+      className="flex-1 bg-background"
+      style={{ paddingBottom: mapExpanded ? insets.bottom : 0 }}
+    >
       {/* The date of the route is always on screen, so the seller never follows the wrong day. */}
       <ScreenHeader
         title={es.route.title}
@@ -196,6 +206,7 @@ export default function RouteScreen() {
       />
       <OfflineBanner />
       {content}
+      {mapExpanded ? null : <BottomEdge />}
     </View>
   );
 }

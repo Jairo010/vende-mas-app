@@ -13,6 +13,7 @@ import type { ReceivableEntity } from '@/core/entities/receivable.entity';
 import { splitCollection, type CollectionPart } from '@/core/value-objects/collection-split';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
@@ -23,6 +24,7 @@ import { zonedInstant } from '@/shared/utils/date';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
 import { useAppRouter } from '@/shared/hooks/use-app-router';
+import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 
 type NewPaymentParams = {
   customerId: string;
@@ -41,6 +43,7 @@ const CHECK_DATE_TIME = '12:00';
 export default function NewPaymentScreen() {
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const params = useLocalSearchParams<NewPaymentParams>();
   const { customer } = useCustomer(params.customerId);
   const { visit } = useVisit(params.visitId);
@@ -52,6 +55,7 @@ export default function NewPaymentScreen() {
   const { receivables, isLoading } = useReceivables(filter, Boolean(params.customerId));
   const { registerPayment, isPending } = useRegisterPayment();
   const photo = useStorePhotoCapture();
+  const allowedTo = usePermissionGate();
   const updateVisitDraft = useVisitDraftStore((state) => state.updateDraft);
 
   const [selectedId, setSelectedId] = useState<string | null>(params.receivableId ?? null);
@@ -87,6 +91,7 @@ export default function NewPaymentScreen() {
   );
 
   const takePhoto = async () => {
+    if (!(await allowedTo('camera', 'photo'))) return;
     try {
       const uri = await photo.capture();
       if (!uri) return;
@@ -162,7 +167,7 @@ export default function NewPaymentScreen() {
         />
       ) : (
         <View className="flex-1">
-          <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+          <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: bottomPadding }}>
             <PaymentForm
               receivables={receivables}
               target={target}
@@ -179,6 +184,7 @@ export default function NewPaymentScreen() {
           </KeyboardFormScroll>
         </View>
       )}
+      <BottomEdge />
       <KeyboardDoneBar />
     </View>
   );

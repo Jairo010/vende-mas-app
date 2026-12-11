@@ -13,12 +13,17 @@ import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Button } from '@/presentation/components/ui/button';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { FloatingActionButton } from '@/presentation/components/ui/floating-action-button';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
+import {
+  FLOATING_BUTTON_HEIGHT,
+  FloatingActionButton,
+} from '@/presentation/components/ui/floating-action-button';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
 import { AgendaSummary } from '@/presentation/features/agenda/agenda-summary';
 import { DayTaskCard } from '@/presentation/features/agenda/day-task-card';
 import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
+import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 import { VisitInProgressBanner } from '@/presentation/features/visits/visit-in-progress-banner';
 import { useNow } from '@/shared/hooks/use-now';
 import { es } from '@/shared/i18n/es';
@@ -66,6 +71,10 @@ export default function DayScreen() {
   const { visits, isLoading } = useVisits(filter);
   const { visit: inProgress } = useVisitInProgress();
   const { syncNow, isSyncing } = useSyncNow();
+  const allowedTo = usePermissionGate();
+  const canAdd = date >= today;
+  // The last task clears the phone's buttons, and the "+" when there is one.
+  const scrollPadding = useBottomScrollPadding(canAdd ? FLOATING_BUTTON_HEIGHT + 16 : 16);
 
   const dayVisits = useMemo(
     () =>
@@ -83,6 +92,11 @@ export default function DayScreen() {
 
   const openVisit = (visit: VisitEntity) =>
     router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } });
+
+  const openRoute = async () => {
+    if (!(await allowedTo('location', 'route'))) return;
+    router.push({ pathname: '/(app)/route', params: { date } });
+  };
 
   const newVisit = () =>
     router.push({ pathname: '/(app)/visit/new', params: { date: date < today ? today : date } });
@@ -119,7 +133,7 @@ export default function DayScreen() {
                 testID="day-optimal-route"
                 className="flex-1"
                 leftIcon={<Route size={16} color={colors.primaryForeground} />}
-                onPress={() => router.push({ pathname: '/(app)/route', params: { date } })}
+                onPress={() => void openRoute()}
               >
                 {es.agenda.optimalRoute}
               </Button>
@@ -193,7 +207,7 @@ export default function DayScreen() {
       {inProgress ? <VisitInProgressBanner visit={inProgress} onPress={openVisit} /> : null}
 
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1, paddingBottom: 96 }}
+        contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1, paddingBottom: scrollPadding }}
         refreshControl={
           <RefreshControl
             refreshing={isSyncing}
@@ -207,12 +221,15 @@ export default function DayScreen() {
         {content}
       </ScrollView>
 
-      {date >= today ? (
+      <BottomEdge />
+      {canAdd ? (
         <FloatingActionButton
           testID="day-new-visit"
           label={es.agenda.newVisit}
-          icon={<Plus size={22} color={colors.primaryForeground} />}
+          icon={<Plus size={26} color={colors.primaryForeground} />}
           onPress={newVisit}
+          iconOnly
+          overSystemBar
         />
       ) : null}
     </View>

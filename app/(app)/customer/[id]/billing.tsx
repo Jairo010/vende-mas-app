@@ -5,6 +5,7 @@ import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { usePromoteCustomer } from '@/application/hooks/customers/use-promote-customer';
 import type { PromoteCustomerFormData } from '@/application/schemas/customer.schema';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
@@ -20,6 +21,7 @@ export default function CustomerBillingScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const { customer, isLoading } = useCustomer(id);
   const { promoteCustomer, isPending } = usePromoteCustomer();
 
@@ -68,7 +70,9 @@ export default function CustomerBillingScreen() {
         />
       ) : (
         <View className="flex-1">
-          <KeyboardFormScroll contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
+          <KeyboardFormScroll
+            contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPadding }}
+          >
             {customer.isProspect() ? (
               <>
                 <Text className="text-sm leading-5 text-muted-foreground">
@@ -82,6 +86,7 @@ export default function CustomerBillingScreen() {
           </KeyboardFormScroll>
         </View>
       )}
+      <BottomEdge />
       <KeyboardDoneBar />
     </View>
   );

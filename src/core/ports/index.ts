@@ -14,3 +14,4 @@ export * from './customer-lookup.port';
 export * from './collection.repository.port';
 export * from './route-optimizer.port';
 export * from './visit-results.port';
+export * from './permissions.port';

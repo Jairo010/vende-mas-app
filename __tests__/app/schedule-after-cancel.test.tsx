@@ -1,0 +1,105 @@
+import { Text } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router, Stack } from 'expo-router';
+import { renderRouter } from 'expo-router/testing-library';
+import NewVisitScreen from '../../app/(app)/visit/new';
+import { resetNavigationLock } from '@/shared/hooks/use-app-router';
+import { useVisitDraftStore } from '@/stores/visit-draft.store';
+
+const mockSchedule = jest.fn(async () => undefined);
+const mockCustomer = { id: 'customer-1', tradeName: 'El Pana', status: 'PROSPECT', zoneId: null };
+
+// The real navigation: the shared setup replaces the router and the safe area with stubs.
+jest.mock('expo-router', () => jest.requireActual('expo-router'));
+jest.mock('react-native-safe-area-context', () => {
+  const { createContext } = jest.requireActual('react');
+  const insets = { top: 0, bottom: 0, left: 0, right: 0 };
+  const frame = { x: 0, y: 0, width: 360, height: 640 };
+  const Plain = ({ children }: { children: React.ReactNode }) => children;
+  return {
+    SafeAreaProvider: Plain,
+    SafeAreaView: Plain,
+    SafeAreaInsetsContext: createContext(insets),
+    SafeAreaFrameContext: createContext(frame),
+    initialWindowMetrics: { insets, frame },
+    useSafeAreaInsets: () => insets,
+    useSafeAreaFrame: () => frame,
+  };
+});
+jest.mock('@/application/hooks/auth/use-auth-session', () => ({
+  useAuthSession: () => ({ isAdmin: false, isSupervisor: false }),
+}));
+jest.mock('@/application/hooks/customers/use-customer', () => ({
+  useCustomer: () => ({ customer: mockCustomer }),
+}));
+jest.mock('@/application/hooks/team/use-team-sellers', () => ({
+  useTeamSellers: () => ({ sellers: [], isError: false }),
+}));
+jest.mock('@/application/hooks/route/use-route-days', () => ({
+  useRouteDays: () => ({ routeDays: [] }),
+}));
+jest.mock('@/application/hooks/visits/use-schedule-visit', () => ({
+  useScheduleVisit: () => ({ scheduleVisit: mockSchedule, isPending: false }),
+}));
+jest.mock('@/presentation/features/visits/new-visit/customer-step', () => ({
+  CustomerStep: () => null,
+  isSelectionAllowed: () => true,
+}));
+jest.mock('@/presentation/features/visits/new-visit/schedule-step', () => ({
+  ScheduleStep: () => null,
+}));
+// The router's testing library puts its own Reanimated mock, which the animated button lacks.
+jest.mock('@/presentation/components/ui/button', () => {
+  const { Pressable } = jest.requireActual('react-native');
+  return {
+    Button: ({ testID, onPress }: { testID?: string; onPress: () => void }) => (
+      <Pressable testID={testID} onPress={onPress} />
+    ),
+  };
+});
+jest.mock('@/presentation/components/feedback/toast', () => ({
+  notify: { success: jest.fn(), error: jest.fn(), warning: jest.fn() },
+}));
+
+const page = (name: string) =>
+  function Page() {
+    return <Text>{name}</Text>;
+  };
+
+/** The route helpers live on what `renderRouter` returns, before it is awaited. */
+const openTasks = async () => {
+  const app = renderRouter(
+    {
+      _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+      '(app)/(tabs)/agenda': page('agenda'),
+      '(app)/day/[date]': page('tasks'),
+      '(app)/visit/[id]': page('visit'),
+      '(app)/visit/new': NewVisitScreen,
+    },
+    { initialUrl: '/agenda' },
+  );
+  await app;
+  await act(async () => router.push('/day/2026-12-15'));
+  return () => app.getPathname();
+};
+
+describe('scheduling a visit', () => {
+  beforeEach(() => {
+    resetNavigationLock();
+    mockSchedule.mockClear();
+    useVisitDraftStore.setState({ pendingFollowUpId: null });
+  });
+
+  it('goes back to the tasks after scheduling again a cancelled visit', async () => {
+    const pathname = await openTasks();
+    await act(async () => router.push('/visit/cancelled-1'));
+    await act(async () =>
+      router.push('/visit/new?customerId=customer-1&type=OPPORTUNITY&parentVisitId=cancelled-1'),
+    );
+
+    await fireEvent.press(screen.getByTestId('new-visit-next'));
+
+    await waitFor(() => expect(mockSchedule).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pathname()).toBe('/day/2026-12-15'));
+  });
+});

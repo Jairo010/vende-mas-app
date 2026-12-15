@@ -294,9 +294,7 @@ export function PaymentForm({
             render={({ field: { value, onChange, onBlur } }) => (
               <Input
                 testID="payment-reference"
-                label={
-                  es.collections.form.reference[method as 'TRANSFER' | 'DEPOSIT' | 'CHECK' | 'CARD']
-                }
+                label={es.collections.form.reference[method as 'DEPOSIT' | 'CHECK' | 'CARD']}
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}

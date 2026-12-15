@@ -8,14 +8,12 @@ export const METHODS_WITH_PHOTO: readonly PaymentMethod[] = ['TRANSFER', 'CHECK'
 /** Not registered without it: the office validates the payment with the photo. */
 export const METHODS_REQUIRING_PHOTO: readonly PaymentMethod[] = ['TRANSFER'];
 
-/** What each method needs so the office can reconcile it (same rule as the API). */
-export const METHODS_REQUIRING_REFERENCE: readonly PaymentMethod[] = [
-  'TRANSFER',
-  'DEPOSIT',
-  'CHECK',
-  'CARD',
-];
-export const METHODS_REQUIRING_BANK: readonly PaymentMethod[] = ['TRANSFER', 'DEPOSIT', 'CHECK'];
+/**
+ * What each method needs so the office can reconcile it (same rule as the API). A transfer needs
+ * neither: its photo shows both (app ADR 0035).
+ */
+export const METHODS_REQUIRING_REFERENCE: readonly PaymentMethod[] = ['DEPOSIT', 'CHECK', 'CARD'];
+export const METHODS_REQUIRING_BANK: readonly PaymentMethod[] = ['DEPOSIT', 'CHECK'];
 
 /** SINGLE: everything at once. WEEKLY: equal payments every 7 days. */
 export const PAYMENT_PLAN_TYPES = ['SINGLE', 'WEEKLY'] as const;

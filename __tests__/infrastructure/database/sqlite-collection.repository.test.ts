@@ -117,8 +117,6 @@ describe('SqliteCollectionRepository: one collection across documents (API ADR 0
       customerId: 'customer-1',
       amount: 60,
       method: 'TRANSFER' as const,
-      reference: '123',
-      bankName: 'Pichincha',
     };
     await expect(repository.registerPayment(transfer, SELLER)).rejects.toThrow(
       'Falta la foto del comprobante',

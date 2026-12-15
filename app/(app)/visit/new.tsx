@@ -34,6 +34,8 @@ const STEP_TITLES = [
 const LAST_STEP = STEP_TITLES.length - 1;
 const DEFAULT_TIME = '09:00';
 const LAST_HOUR_OF_DAY = 22;
+/** This screen and the closed visit it was opened from. */
+const FOLLOW_UP_SCREENS = 2;
 
 type NewVisitParams = {
   date?: string;
@@ -177,7 +179,9 @@ export default function NewVisitScreen() {
         router.dismissTo('/(app)/(tabs)/agenda');
         return;
       }
-      router.back();
+      // After a cancelled visit: past that visit too, back to the tasks (app ADR 0035).
+      if (isFollowUp && router.canDismiss()) router.dismiss(FOLLOW_UP_SCREENS);
+      else router.back();
     } catch (error) {
       notify.error(error);
     }

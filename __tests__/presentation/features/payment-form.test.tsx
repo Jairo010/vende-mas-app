@@ -66,8 +66,6 @@ describe('PaymentForm (app ADR 0033)', () => {
   const fillTransfer = async () => {
     await fireEvent.press(screen.getByTestId('payment-method-TRANSFER'));
     await fireEvent.changeText(screen.getByTestId('payment-amount'), '60');
-    await fireEvent.changeText(screen.getByTestId('payment-reference'), '123');
-    await fireEvent.changeText(screen.getByTestId('payment-bank'), 'Pichincha');
     await fireEvent.press(screen.getByTestId('payment-submit'));
   };
 
@@ -79,7 +77,18 @@ describe('PaymentForm (app ADR 0033)', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('registers it with the photo', async () => {
+  it('asks a transfer for no number nor bank; a check still needs them (app ADR 0035)', async () => {
+    await renderForm();
+    await fireEvent.press(screen.getByTestId('payment-method-TRANSFER'));
+    expect(screen.queryByTestId('payment-reference')).toBeNull();
+    expect(screen.queryByTestId('payment-bank')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('payment-method-CHECK'));
+    expect(screen.getByTestId('payment-reference')).toBeTruthy();
+    expect(screen.getByTestId('payment-bank')).toBeTruthy();
+  });
+
+  it('registers it with only the photo', async () => {
     const onSubmit = await renderForm('file:///receipt.jpg');
     await fillTransfer();
 

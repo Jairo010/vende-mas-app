@@ -11,7 +11,9 @@ import { useVisit } from '@/application/hooks/visits/use-visit';
 import type { PaymentFormData } from '@/application/schemas/payment.schema';
 import type { ReceivableEntity } from '@/core/entities/receivable.entity';
 import {
+  METHODS_REQUIRING_BANK,
   METHODS_REQUIRING_PHOTO,
+  METHODS_REQUIRING_REFERENCE,
   METHODS_WITH_PHOTO,
   type PaymentMethod,
 } from '@/core/types/collection.types';
@@ -136,8 +138,10 @@ export default function NewPaymentScreen() {
           : { customerId: params.customerId }),
         amount: data.amountValue,
         method: data.method,
-        reference: data.reference || undefined,
-        bankName: data.bankName || undefined,
+        // Typed for a check before changing the method: not part of this payment either.
+        reference:
+          (METHODS_REQUIRING_REFERENCE.includes(data.method) && data.reference) || undefined,
+        bankName: (METHODS_REQUIRING_BANK.includes(data.method) && data.bankName) || undefined,
         checkDate: data.checkDate
           ? zonedInstant(data.checkDate, CHECK_DATE_TIME).toISOString()
           : undefined,

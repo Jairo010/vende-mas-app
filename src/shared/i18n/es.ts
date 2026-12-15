@@ -849,7 +849,6 @@ export const es = {
       quickBalance: 'Todo',
       method: 'Forma de pago',
       reference: {
-        TRANSFER: 'N.º de transferencia',
         DEPOSIT: 'N.º de depósito',
         CHECK: 'N.º de cheque',
         CARD: 'N.º de voucher',
@@ -924,7 +923,6 @@ export const es = {
       amountInvalid: 'Monto no válido (máximo 2 decimales)',
       amountAboveBalance: 'El monto supera el saldo pendiente',
       referenceRequired: {
-        TRANSFER: 'Ingresa el número de transferencia',
         DEPOSIT: 'Ingresa el número de depósito',
         CHECK: 'Ingresa el número de cheque',
         CARD: 'Ingresa el número de voucher',

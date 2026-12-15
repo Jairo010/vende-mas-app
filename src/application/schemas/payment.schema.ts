@@ -43,8 +43,7 @@ export function createPaymentSchema(getMaxAmount: () => number) {
         context.addIssue({
           code: 'custom',
           path: ['reference'],
-          message:
-            messages.referenceRequired[data.method as 'TRANSFER' | 'DEPOSIT' | 'CHECK' | 'CARD'],
+          message: messages.referenceRequired[data.method as 'DEPOSIT' | 'CHECK' | 'CARD'],
         });
       }
       if (METHODS_REQUIRING_BANK.includes(data.method) && !data.bankName) {

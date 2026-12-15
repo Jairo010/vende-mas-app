@@ -1,6 +1,6 @@
 # 0033. Money goes to the customer's oldest invoice, and a day remembers what was rescheduled
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR 0034 (the photo of a transfer is required)
 - **Date**: 2026-12-14
 - **Related**: ADR 0027 (one collection across several invoices), API ADR 0056 (oldest first).
 

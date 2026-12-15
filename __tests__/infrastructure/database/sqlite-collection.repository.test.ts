@@ -112,6 +112,30 @@ describe('SqliteCollectionRepository: one collection across documents (API ADR 0
     expect(operation!.payload).not.toHaveProperty('parts');
   });
 
+  it('needs the photo of a transfer, kept in the payment of each invoice (app ADR 0034)', async () => {
+    const transfer = {
+      customerId: 'customer-1',
+      amount: 60,
+      method: 'TRANSFER' as const,
+      reference: '123',
+      bankName: 'Pichincha',
+    };
+    await expect(repository.registerPayment(transfer, SELLER)).rejects.toThrow(
+      'Falta la foto del comprobante',
+    );
+    expect(db.select().from(payments).all()).toHaveLength(0);
+
+    await repository.registerPayment({ ...transfer, photoLocalUri: 'file:///r.png' }, SELLER);
+    expect(
+      db
+        .select()
+        .from(payments)
+        .all()
+        .map((row) => row.photoLocalUri),
+    ).toEqual(['file:///r.png', 'file:///r.png']);
+    expect(db.select().from(outbox).all()[0]).toMatchObject({ photoField: 'photoUrl' });
+  });
+
   it('never takes more than the whole debt', async () => {
     await expect(
       repository.registerPayment(

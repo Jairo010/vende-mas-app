@@ -11,6 +11,7 @@ import type { ICollectionRepositoryPort } from '@/core/ports/collection.reposito
 import type { ActorContext } from '@/core/ports/visit.repository.port';
 import {
   METHODS_REQUIRING_BANK,
+  METHODS_REQUIRING_PHOTO,
   METHODS_REQUIRING_REFERENCE,
   PAYMENT_METHODS,
   type CollectionsSettings,
@@ -330,7 +331,7 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     return readCollectionsSettings(this.ctx.db());
   }
 
-  /** Same data rules as the API (cash needs nothing; the rest, their reference / bank). */
+  /** Same data rules as the API, and the photo of a transfer (app ADR 0034). */
   private static validate(input: RegisterPaymentInput): void {
     if (!PAYMENT_METHODS.includes(input.method)) {
       throw new InvalidPaymentError('Forma de pago no válida');
@@ -345,6 +346,9 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     }
     if (METHODS_REQUIRING_BANK.includes(input.method) && !clean(input.bankName)) {
       throw new InvalidPaymentError('Ingresa el banco', { field: 'bankName' });
+    }
+    if (METHODS_REQUIRING_PHOTO.includes(input.method) && !input.photoLocalUri) {
+      throw new InvalidPaymentError('Falta la foto del comprobante', { field: 'photo' });
     }
   }
 

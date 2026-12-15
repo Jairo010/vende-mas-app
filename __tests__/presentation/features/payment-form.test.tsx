@@ -32,7 +32,7 @@ const invoice = (id: string, total: number, issuedAt: string) =>
   });
 
 describe('PaymentForm (app ADR 0033)', () => {
-  const renderForm = async () => {
+  const renderForm = async (photoUri: string | null = null) => {
     const onSubmit = jest.fn();
     await render(
       <PaymentForm
@@ -41,8 +41,10 @@ describe('PaymentForm (app ADR 0033)', () => {
           invoice('F-NEW', 200, '2026-11-01T17:00:00.000Z'),
         ]}
         overdueOf={() => 0}
-        photoUri={null}
+        photoUri={photoUri}
         onTakePhoto={jest.fn()}
+        onPickPhoto={jest.fn()}
+        onChangeMethod={jest.fn()}
         isCapturingPhoto={false}
         onSubmit={onSubmit}
         isSubmitting={false}
@@ -58,6 +60,32 @@ describe('PaymentForm (app ADR 0033)', () => {
     expect(screen.queryByTestId('payment-take-photo')).toBeNull();
     await fireEvent.press(screen.getByTestId('payment-method-TRANSFER'));
     expect(screen.getByTestId('payment-take-photo')).toBeTruthy();
+    expect(screen.getByTestId('payment-pick-photo')).toBeTruthy();
+  });
+
+  const fillTransfer = async () => {
+    await fireEvent.press(screen.getByTestId('payment-method-TRANSFER'));
+    await fireEvent.changeText(screen.getByTestId('payment-amount'), '60');
+    await fireEvent.changeText(screen.getByTestId('payment-reference'), '123');
+    await fireEvent.changeText(screen.getByTestId('payment-bank'), 'Pichincha');
+    await fireEvent.press(screen.getByTestId('payment-submit'));
+  };
+
+  it('does not register a transfer without its photo (app ADR 0034)', async () => {
+    const onSubmit = await renderForm();
+    await fillTransfer();
+
+    await waitFor(() => expect(screen.getByTestId('payment-photo-error')).toBeTruthy());
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('registers it with the photo', async () => {
+    const onSubmit = await renderForm('file:///receipt.jpg');
+    await fillTransfer();
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ method: 'TRANSFER' })),
+    );
   });
 
   it('takes one amount for the whole debt, without choosing an invoice', async () => {

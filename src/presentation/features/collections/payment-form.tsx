@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Camera } from 'lucide-react-native';
+import { Camera, Images } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { usePhotoSource } from '@/application/hooks/files/use-photo-source';
 import {
@@ -15,8 +15,10 @@ import { ReceivableEntity } from '@/core/entities/receivable.entity';
 import {
   COLLECTION_METHODS,
   METHODS_REQUIRING_BANK,
+  METHODS_REQUIRING_PHOTO,
   METHODS_REQUIRING_REFERENCE,
   METHODS_WITH_PHOTO,
+  type PaymentMethod,
 } from '@/core/types/collection.types';
 import { splitCollection, totalDebt } from '@/core/value-objects/collection-split';
 import { allocatePayment, fromCents, toCents } from '@/core/value-objects/payment-schedule';
@@ -44,6 +46,8 @@ export interface PaymentFormProps {
   overdueOf: (receivable: ReceivableEntity) => number;
   photoUri: string | null;
   onTakePhoto: () => void;
+  onPickPhoto: () => void;
+  onChangeMethod: (method: PaymentMethod) => void;
   isCapturingPhoto: boolean;
   onSubmit: (data: PaymentFormData & { amountValue: number }) => Promise<void> | void;
   isSubmitting: boolean;
@@ -59,6 +63,8 @@ export function PaymentForm({
   overdueOf,
   photoUri,
   onTakePhoto,
+  onPickPhoto,
+  onChangeMethod,
   isCapturingPhoto,
   onSubmit,
   isSubmitting,
@@ -97,6 +103,7 @@ export function PaymentForm({
   });
 
   const method = watch('method');
+  const photoMissing = METHODS_REQUIRING_PHOTO.includes(method) && !photoUri;
   const amountText = watch('amount');
   const amount = parseAmount(amountText ?? '');
   const remaining =
@@ -271,6 +278,7 @@ export function PaymentForm({
                 }
                 onPress={() => {
                   setValue('method', option);
+                  onChangeMethod(option);
                   if (option !== 'CHECK') setValue('checkDate', null);
                   if (isSubmitted) void trigger(['reference', 'bankName']);
                 }}
@@ -356,15 +364,33 @@ export function PaymentForm({
               accessibilityLabel={es.collections.form.photo}
             />
           ) : null}
-          <Button
-            testID="payment-take-photo"
-            variant="outline"
-            isLoading={isCapturingPhoto}
-            leftIcon={<Camera size={16} color={colors.foreground} />}
-            onPress={onTakePhoto}
-          >
-            {photoUri ? es.collections.form.retakePhoto : es.collections.form.takePhoto}
-          </Button>
+          <View className="flex-row gap-2">
+            <Button
+              testID="payment-take-photo"
+              variant="outline"
+              className="flex-1"
+              isLoading={isCapturingPhoto}
+              leftIcon={<Camera size={16} color={colors.foreground} />}
+              onPress={onTakePhoto}
+            >
+              {photoUri ? es.collections.form.retakePhoto : es.collections.form.takePhoto}
+            </Button>
+            <Button
+              testID="payment-pick-photo"
+              variant="outline"
+              className="flex-1"
+              disabled={isCapturingPhoto}
+              leftIcon={<Images size={16} color={colors.foreground} />}
+              onPress={onPickPhoto}
+            >
+              {es.collections.form.pickPhoto}
+            </Button>
+          </View>
+          {photoMissing && isSubmitted ? (
+            <Text testID="payment-photo-error" className="text-xs text-destructive">
+              {es.collections.validation.photoRequired}
+            </Text>
+          ) : null}
         </Card>
       ) : null}
 
@@ -394,9 +420,11 @@ export function PaymentForm({
         size="lg"
         isLoading={isSubmitting}
         disabled={!all && !receivable}
-        onPress={handleSubmit((data) =>
-          onSubmit({ ...data, amountValue: parseAmount(data.amount) }),
-        )}
+        onPress={handleSubmit((data) => {
+          // Said in the photo card: the payment waits for it.
+          if (photoMissing) return;
+          return onSubmit({ ...data, amountValue: parseAmount(data.amount) });
+        })}
       >
         {es.collections.form.submit}
       </Button>

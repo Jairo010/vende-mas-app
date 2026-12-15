@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { BackHandler, View } from 'react-native';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
@@ -10,7 +10,11 @@ import { useStorePhotoCapture } from '@/application/hooks/device/use-store-photo
 import { useVisit } from '@/application/hooks/visits/use-visit';
 import type { PaymentFormData } from '@/application/schemas/payment.schema';
 import type { ReceivableEntity } from '@/core/entities/receivable.entity';
-import { METHODS_WITH_PHOTO } from '@/core/types/collection.types';
+import {
+  METHODS_REQUIRING_PHOTO,
+  METHODS_WITH_PHOTO,
+  type PaymentMethod,
+} from '@/core/types/collection.types';
 import { splitCollection } from '@/core/value-objects/collection-split';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
@@ -38,7 +42,8 @@ const CHECK_DATE_TIME = '12:00';
 /**
  * Registers money collected from a customer (offline): the amount and the method. It settles
  * their oldest document first and goes on with the next (app ADR 0033). Inside a collection visit
- * it also suggests the visit outcome.
+ * it also suggests the visit outcome. With a transfer chosen there is no way out without its photo
+ * (app ADR 0034), unless the method is changed.
  */
 export default function NewPaymentScreen() {
   const router = useAppRouter();
@@ -61,6 +66,19 @@ export default function NewPaymentScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const photoRef = useRef<string | null>(null);
   const savedRef = useRef(false);
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const holdsSeller = METHODS_REQUIRING_PHOTO.includes(method) && !photoUri;
+
+  const warnPhoto = () =>
+    notify.warning(es.collections.validation.photoRequired, es.collections.form.photoHold);
+  useEffect(() => {
+    if (!holdsSeller) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      warnPhoto();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [holdsSeller]);
 
   const overdueOf = useCallback(
     (receivable: ReceivableEntity) =>
@@ -80,10 +98,11 @@ export default function NewPaymentScreen() {
     [discard],
   );
 
-  const takePhoto = async () => {
-    if (!(await allowedTo('camera', 'photo'))) return;
+  const addPhoto = async (source: 'capture' | 'pick') => {
+    // The system gallery asks for no permission.
+    if (source === 'capture' && !(await allowedTo('camera', 'photo'))) return;
     try {
-      const uri = await photo.capture();
+      const uri = await photo[source]();
       if (!uri) return;
       if (photoUri) photo.discard(photoUri);
       setPhotoUri(uri);
@@ -137,10 +156,12 @@ export default function NewPaymentScreen() {
 
   return (
     <View className="flex-1 bg-background">
+      {/* iOS: no swipe down either while the photo is missing. */}
+      <Stack.Screen options={{ gestureEnabled: !holdsSeller }} />
       <ScreenHeader
         title={es.collections.register}
         subtitle={customer?.tradeName}
-        onBack={() => router.back()}
+        onBack={holdsSeller ? warnPhoto : () => router.back()}
       />
       {isLoading ? (
         <View className="gap-3 p-4">
@@ -160,7 +181,9 @@ export default function NewPaymentScreen() {
               receivables={receivables}
               overdueOf={overdueOf}
               photoUri={photoUri}
-              onTakePhoto={() => void takePhoto()}
+              onTakePhoto={() => void addPhoto('capture')}
+              onPickPhoto={() => void addPhoto('pick')}
+              onChangeMethod={setMethod}
               isCapturingPhoto={photo.isCapturing}
               onSubmit={submit}
               isSubmitting={isPending}

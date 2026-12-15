@@ -121,8 +121,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Qkwi Ventas usa la cámara para tomar la foto del local de tus clientes.",
-          "photosPermission": "Qkwi Ventas accede a tus fotos para adjuntar la foto del local de tus clientes."
+          "cameraPermission": "Qkwi Ventas usa la cámara para tomar la foto del local de tus clientes y de los comprobantes de pago.",
+          "photosPermission": "Qkwi Ventas accede a tus fotos para adjuntar los comprobantes de pago de tus clientes."
         }
       ],
       "expo-sqlite"

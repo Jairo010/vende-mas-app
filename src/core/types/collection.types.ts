@@ -5,6 +5,8 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const COLLECTION_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER', 'CHECK'];
 /** Methods with a receipt to photograph. */
 export const METHODS_WITH_PHOTO: readonly PaymentMethod[] = ['TRANSFER', 'CHECK'];
+/** Not registered without it: the office validates the payment with the photo. */
+export const METHODS_REQUIRING_PHOTO: readonly PaymentMethod[] = ['TRANSFER'];
 
 /** What each method needs so the office can reconcile it (same rule as the API). */
 export const METHODS_REQUIRING_REFERENCE: readonly PaymentMethod[] = [

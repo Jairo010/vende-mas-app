@@ -7,8 +7,8 @@ import { photoFileStorageAdapter } from '@/infrastructure/storage/photo-file-sto
 import { generateId } from '@/shared/utils/id';
 
 /**
- * Takes a store photo and copies it out of the camera cache into app storage, so it
- * survives until the sync uploads it. Returns the durable URI, or null when cancelled.
+ * Takes a photo, or picks one from the gallery, and copies it out of the cache into app storage,
+ * so it survives until the sync uploads it. Returns the durable URI, or null when cancelled.
  */
 export function useStorePhotoCapture(
   camera: ICameraPort = imagePickerCameraAdapter,
@@ -16,17 +16,23 @@ export function useStorePhotoCapture(
 ) {
   const [isCapturing, setIsCapturing] = useState(false);
 
-  const capture = useCallback(async (): Promise<string | null> => {
-    setIsCapturing(true);
-    try {
-      const result = await camera.takePhoto();
-      if (result.status === 'PERMISSION_DENIED') throw new CameraPermissionDeniedError();
-      if (result.status === 'CANCELLED') return null;
-      return await files.persist(result.uri, generateId());
-    } finally {
-      setIsCapturing(false);
-    }
-  }, [camera, files]);
+  const obtain = useCallback(
+    async (source: 'takePhoto' | 'pickPhoto'): Promise<string | null> => {
+      setIsCapturing(true);
+      try {
+        const result = await camera[source]();
+        if (result.status === 'PERMISSION_DENIED') throw new CameraPermissionDeniedError();
+        if (result.status === 'CANCELLED') return null;
+        return await files.persist(result.uri, generateId());
+      } finally {
+        setIsCapturing(false);
+      }
+    },
+    [camera, files],
+  );
+
+  const capture = useCallback(() => obtain('takePhoto'), [obtain]);
+  const pick = useCallback(() => obtain('pickPhoto'), [obtain]);
 
   /** Deletes a photo that was replaced or abandoned before being saved with a visit. */
   const discard = useCallback(
@@ -36,5 +42,5 @@ export function useStorePhotoCapture(
     [files],
   );
 
-  return { capture, discard, isCapturing };
+  return { capture, pick, discard, isCapturing };
 }

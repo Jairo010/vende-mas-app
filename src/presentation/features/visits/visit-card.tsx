@@ -84,6 +84,9 @@ export function VisitCard({ visit, onPress, showType = true }: VisitCardProps) {
         <View className="mt-2 flex-row flex-wrap items-center gap-2">
           {showType ? <Badge size="sm" variant={type.badgeVariant} label={type.label} /> : null}
           <Badge size="sm" variant={status.badgeVariant} label={status.label} />
+          {visit.removedCustomer() ? (
+            <Badge size="sm" variant="destructive" label={es.visits.remove.badge} />
+          ) : null}
           {postponed ? <Badge size="sm" variant="warning" label={postponed} /> : null}
           {overdue ? (
             <Badge size="sm" variant="destructive" label={es.visits.day.overdueBadge} />

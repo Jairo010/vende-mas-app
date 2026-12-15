@@ -124,8 +124,14 @@ export default function CustomerDetailScreen() {
               <View className="mt-2 flex-row items-center gap-2">
                 <Badge
                   size="sm"
-                  variant={customer.isProspect() ? 'warning' : 'success'}
-                  label={es.customers.statuses[customer.status]}
+                  variant={
+                    customer.lost ? 'destructive' : customer.isProspect() ? 'warning' : 'success'
+                  }
+                  label={
+                    customer.lost
+                      ? es.customers.deactivated
+                      : es.customers.statuses[customer.status]
+                  }
                 />
                 {customer.syncStatus !== 'SYNCED' ? (
                   <CloudUpload
@@ -144,15 +150,17 @@ export default function CustomerDetailScreen() {
         </Card>
 
         <View className="flex-row flex-wrap gap-2">
-          <QuickAction
-            testID="customer-new-visit"
-            label={es.customers.actions.newVisit}
-            icon={<CalendarPlus size={16} color={colors.primary} />}
-            onPress={() =>
-              router.push({ pathname: '/(app)/visit/new', params: { customerId: customer.id } })
-            }
-          />
-          {customer.canTakeOrders() && modules.has('ORDERS') ? (
+          {customer.lost ? null : (
+            <QuickAction
+              testID="customer-new-visit"
+              label={es.customers.actions.newVisit}
+              icon={<CalendarPlus size={16} color={colors.primary} />}
+              onPress={() =>
+                router.push({ pathname: '/(app)/visit/new', params: { customerId: customer.id } })
+              }
+            />
+          )}
+          {!customer.lost && customer.canTakeOrders() && modules.has('ORDERS') ? (
             <QuickAction
               testID="customer-new-order"
               label={es.customers.actions.newOrder}
@@ -172,7 +180,7 @@ export default function CustomerDetailScreen() {
           ) : null}
         </View>
 
-        {customer.isProspect() ? (
+        {customer.isProspect() && !customer.lost ? (
           <Button
             testID="customer-complete-billing"
             leftIcon={<FileText size={16} color={colors.primaryForeground} />}

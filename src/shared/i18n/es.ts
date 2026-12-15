@@ -303,6 +303,7 @@ export const es = {
       finish: 'Finalizar visita',
       reschedule: 'Reprogramar',
       cancel: 'Cancelar visita',
+      removeCustomer: 'Eliminar cliente',
       later: 'Visitar más tarde',
       scheduleNext: 'Agendar próxima visita',
       takeOrder: 'Armar venta',
@@ -391,6 +392,16 @@ export const es = {
       detailRequired: 'Escribe el detalle (mínimo 5 caracteres)',
       owesNote: 'Si todavía debe, sus cobros siguen agendados.',
     },
+    remove: {
+      title: 'Eliminar cliente',
+      description:
+        'El cliente queda desactivado: sale de tu lista y de tu ruta, y se cancelan esta visita y sus otras visitas de venta pendientes. Solo tu administrador puede reactivarlo.',
+      confirm: 'Sí, eliminar cliente',
+      badge: 'Cliente desactivado',
+      bannerTitle: 'Cliente desactivado',
+      banner: 'El cliente se eliminó en esta visita: ya no se le agendan visitas.',
+      reason: (detail: string) => `Motivo: ${detail}`,
+    },
     reschedule: {
       title: 'Reprogramar visita',
       confirm: 'Reprogramar',
@@ -425,6 +436,7 @@ export const es = {
       completed: 'Visita finalizada',
       rescheduled: 'Visita reprogramada',
       cancelled: 'Visita cancelada',
+      customerRemoved: 'Cliente desactivado',
       postponed: 'La visita pasó al final de tu ruta',
       scheduled: 'Visita agendada',
       lost: 'Tu administrador verá en el CRM que este cliente ya no está interesado.',
@@ -522,6 +534,7 @@ export const es = {
       PROSPECT: 'Prospecto',
       ACTIVE: 'Activo',
     },
+    deactivated: 'Desactivado',
     filterAll: 'Todos',
     emptyTitle: 'Sin clientes',
     emptyDescription: 'Tus clientes y prospectos aparecerán aquí después de sincronizar.',
@@ -1010,6 +1023,13 @@ export const es = {
     version: 'Versión',
     collections: 'Mis cobros',
     collectionsDescription: 'Lo cobrado hoy, por forma de pago',
+  },
+  datePresets: {
+    today: 'Hoy',
+    tomorrow: 'Mañana',
+    inThreeDays: 'En 3 días',
+    inOneWeek: 'En 1 semana',
+    inFifteenDays: 'En 15 días',
   },
   permissions: {
     onboarding: {

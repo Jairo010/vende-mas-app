@@ -3,6 +3,7 @@ import type {
   CancelVisitInput,
   CompleteVisitInput,
   PostponeVisitInput,
+  RemoveCustomerInput,
   RescheduleVisitInput,
   ScheduleVisitInput,
   StartVisitInput,
@@ -31,5 +32,7 @@ export interface IVisitRepositoryPort {
   complete(id: string, input: CompleteVisitInput): Promise<VisitEntity>;
   reschedule(id: string, input: RescheduleVisitInput): Promise<VisitEntity>;
   cancel(id: string, input: CancelVisitInput): Promise<VisitEntity>;
+  /** Cancels the pending visit and deactivates its customer (API ADR 0055). */
+  removeCustomer(id: string, input: RemoveCustomerInput): Promise<VisitEntity>;
   postpone(id: string, input: PostponeVisitInput): Promise<VisitEntity>;
 }

@@ -69,6 +69,9 @@ export function DayTaskCard({ visit, zoneName, onPress }: DayTaskCardProps) {
               label={VISIT_STATUS_VISUALS[visit.status].label}
             />
           ) : null}
+          {visit.removedCustomer() ? (
+            <Badge size="sm" variant="destructive" label={es.visits.remove.badge} />
+          ) : null}
           {postponed ? <Badge size="sm" variant="warning" label={postponed} /> : null}
           {overdue ? (
             <Badge size="sm" variant="destructive" label={es.visits.day.overdueBadge} />

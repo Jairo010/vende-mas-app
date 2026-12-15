@@ -12,6 +12,7 @@ import {
   CANCELLATION_FAILURE_REASONS,
   FAILURE_REASONS_BY_OUTCOME,
   hasValidVisitNotes,
+  losesCustomer,
   MIN_VISIT_NOTES_LENGTH,
   OUTCOMES_BY_TYPE,
   OUTCOMES_REQUIRING_ACTIVE_CUSTOMER,
@@ -200,6 +201,11 @@ export class VisitEntity {
 
   public isClosed(): boolean {
     return this.status === 'COMPLETED' || this.status === 'CANCELLED';
+  }
+
+  /** The customer was deactivated with this visit, finishing it or removing it (API ADR 0055). */
+  public removedCustomer(): boolean {
+    return this.isClosed() && losesCustomer(this.failureReason);
   }
 
   public allowedOutcomes(): readonly VisitOutcome[] {

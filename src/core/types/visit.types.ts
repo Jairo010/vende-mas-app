@@ -75,9 +75,12 @@ export const FAILURE_REASONS_BY_OUTCOME: Readonly<
   NOT_COLLECTED: [...ATTENTION_REASONS, ...COLLECTION_REASONS, 'NOT_INTERESTED', 'OTHER'],
 };
 
+/**
+ * Why the seller cancels a visit (app ADR 0032): anything that happened at the store is the result
+ * of a visit, not a cancellation. The API still takes the longer list, for older apps and the CRM.
+ */
 export const CANCELLATION_FAILURE_REASONS: readonly VisitFailureReason[] = [
-  ...ATTENTION_REASONS,
-  ...CANCELLATION_REASONS,
+  'NO_TIME_ON_ROUTE',
   'OTHER',
 ];
 
@@ -99,6 +102,9 @@ export const CUSTOMER_LOST_REASONS = [
   'OTHER',
 ] as const;
 export type CustomerLostReason = (typeof CUSTOMER_LOST_REASONS)[number];
+
+/** What the server writes on the pending sales visits of a customer who leaves (API ADR 0038). */
+export const CUSTOMER_LOST_NOTE = 'El cliente ya no está interesado';
 
 /** Fewest characters (without surrounding spaces) of the detail. */
 export const MIN_LOST_DETAIL_LENGTH = 5;
@@ -196,3 +202,6 @@ export interface CancelVisitInput {
   /** The notes of the cancellation: what happened, in words. */
   reason: string;
 }
+
+/** The seller removes the customer from a pending visit (API ADR 0055). */
+export type RemoveCustomerInput = CustomerLoss;

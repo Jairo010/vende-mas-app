@@ -8,6 +8,7 @@ import {
   LogIn,
   LogOut,
   Hourglass,
+  UserX,
   XCircle,
 } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
@@ -17,6 +18,7 @@ import { useOrders } from '@/application/hooks/orders/use-orders';
 import { useCustomerVisits } from '@/application/hooks/visits/use-customer-visits';
 import { useCancelVisit } from '@/application/hooks/visits/use-cancel-visit';
 import { usePostponeVisit } from '@/application/hooks/visits/use-postpone-visit';
+import { useRemoveCustomer } from '@/application/hooks/visits/use-remove-customer';
 import { useCheckInVisit } from '@/application/hooks/visits/use-check-in-visit';
 import { useCheckOutVisit } from '@/application/hooks/visits/use-check-out-visit';
 import { useRescheduleVisit } from '@/application/hooks/visits/use-reschedule-visit';
@@ -64,7 +66,7 @@ import { EMPTY_VISIT_DRAFT, useVisitDraftStore } from '@/stores/visit-draft.stor
 import { useThemeColors } from '@/theme';
 import { useAppRouter } from '@/shared/hooks/use-app-router';
 
-type OpenSheet = 'reschedule' | 'cancel' | 'postpone' | 'lose' | null;
+type OpenSheet = 'reschedule' | 'cancel' | 'postpone' | 'lose' | 'remove' | null;
 
 /**
  * The visit, step by step: check-in (GPS) → work by type (photo, outcome, order, notes) →
@@ -98,6 +100,7 @@ export default function VisitScreen() {
   const { checkOut, isPending: isCheckingOut, isLocating: isLocatingOut } = useCheckOutVisit();
   const { rescheduleVisit, isPending: isRescheduling } = useRescheduleVisit();
   const { cancelVisit, isPending: isCancelling } = useCancelVisit();
+  const { removeCustomer, isPending: isRemovingCustomer } = useRemoveCustomer();
   const { postponeVisit, isPending: isPostponing } = usePostponeVisit();
   const { visits: customerVisits } = useCustomerVisits(visit?.customerId);
   const photo = useStorePhotoCapture();
@@ -116,7 +119,11 @@ export default function VisitScreen() {
 
   // No way out but scheduling the next visit: the Android back button does nothing.
   const holdsSeller = Boolean(
-    visit && visit.id === pendingFollowUpId && visit.status === 'COMPLETED',
+    visit &&
+    visit.id === pendingFollowUpId &&
+    visit.status === 'COMPLETED' &&
+    // Deactivated since: there is no next visit to schedule.
+    !customer?.lost,
   );
   useEffect(() => {
     if (!holdsSeller) return;
@@ -326,6 +333,18 @@ export default function VisitScreen() {
     }
   };
 
+  const remove = async (loss: CustomerLoss) => {
+    try {
+      await removeCustomer({ visitId: visit.id, ...loss });
+      if (draft.photoUri) photo.discard(draft.photoUri);
+      clearDraft(visit.id);
+      setOpenSheet(null);
+      notify.success(es.visits.toasts.customerRemoved, es.visits.toasts.lost);
+    } catch (error) {
+      notify.error(error);
+    }
+  };
+
   // The draft stays: what the seller wrote or photographed is still there on coming back.
   const postpone = async (notes?: string, returnAt?: string) => {
     try {
@@ -506,7 +525,20 @@ export default function VisitScreen() {
             <VisitOrdersCard orders={orders} onOpenOrder={openSale} />
           ) : null}
 
-          {visit.status === 'CANCELLED' ? (
+          {visit.removedCustomer() ? (
+            <AlertBanner
+              variant="warning"
+              title={es.visits.remove.bannerTitle}
+              message={[
+                es.visits.remove.banner,
+                visit.cancellationReason && es.visits.remove.reason(visit.cancellationReason),
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          ) : null}
+
+          {visit.status === 'CANCELLED' && !visit.removedCustomer() ? (
             <AlertBanner
               variant="warning"
               title={es.visits.statuses.CANCELLED}
@@ -527,7 +559,7 @@ export default function VisitScreen() {
             <AlertBanner variant="warning" message={es.visits.followUp.required} />
           ) : null}
 
-          {visit.isClosed() && canManage ? (
+          {visit.isClosed() && canManage && !customer?.lost ? (
             <Card className="gap-3 p-4">
               <View>
                 <Text className="text-base font-semibold text-foreground">
@@ -593,6 +625,17 @@ export default function VisitScreen() {
                   {es.visits.actions.cancel}
                 </Button>
               ) : null}
+              {visit.canCancel() && !customer?.lost ? (
+                <Button
+                  testID="visit-remove-customer"
+                  variant="ghost"
+                  leftIcon={<UserX size={16} color={colors.destructive} />}
+                  textClassName="text-destructive"
+                  onPress={() => setOpenSheet('remove')}
+                >
+                  {es.visits.actions.removeCustomer}
+                </Button>
+              ) : null}
             </View>
           ) : null}
         </KeyboardFormScroll>
@@ -619,6 +662,14 @@ export default function VisitScreen() {
         onClose={() => setOpenSheet(null)}
         onConfirm={(loss) => complete(loss)}
         isSubmitting={isCheckingOut}
+      />
+      <LoseCustomerSheet
+        mode="remove"
+        open={openSheet === 'remove'}
+        isProspect={!customerIsActive}
+        onClose={() => setOpenSheet(null)}
+        onConfirm={remove}
+        isSubmitting={isRemovingCustomer}
       />
       <CancelVisitSheet
         open={openSheet === 'cancel'}

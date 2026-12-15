@@ -8,6 +8,18 @@ export class CustomerNotFoundError extends DomainError {
   }
 }
 
+/** Deactivated (API ADR 0055): only the CRM can bring it back. */
+export class CustomerDeactivatedError extends DomainError {
+  public readonly code = 'CUSTOMER_DEACTIVATED';
+
+  constructor(
+    message = 'El cliente está desactivado: ya no se le agendan visitas',
+    details?: unknown,
+  ) {
+    super(message, 409, details);
+  }
+}
+
 export class CustomerAlreadyActiveError extends DomainError {
   public readonly code = 'CUSTOMER_ALREADY_ACTIVE';
 

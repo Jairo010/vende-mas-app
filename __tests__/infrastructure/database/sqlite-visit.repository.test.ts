@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { SqliteVisitRepository } from '@/infrastructure/database/repositories/sqlite-visit.repository';
 import { outbox, pendingPhotos, customers } from '@/infrastructure/database/schema';
 import type { AppDatabase } from '@/infrastructure/database/database.types';
-import { CustomerNotFoundError } from '@/core/errors/customer.errors';
+import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
   VisitInvalidTransitionError,
   VisitOutcomeNotAllowedError,
@@ -297,16 +297,16 @@ describe('SqliteVisitRepository', () => {
     await repository.reschedule(visit.id, { scheduledAt: '2026-10-16T15:00:00.000Z' });
     await repository.reschedule(visit.id, { scheduledAt: '2026-10-17T15:00:00.000Z' });
     const cancelled = await repository.cancel(visit.id, {
-      failureReason: 'STORE_CLOSED',
-      reason: 'Local cerrado',
+      failureReason: 'NO_TIME_ON_ROUTE',
+      reason: 'No alcancé a llegar',
     });
 
     expect(cancelled.status).toBe('CANCELLED');
-    expect(cancelled.cancellationReason).toBe('Local cerrado');
-    expect(cancelled.failureReason).toBe('STORE_CLOSED');
+    expect(cancelled.cancellationReason).toBe('No alcancé a llegar');
+    expect(cancelled.failureReason).toBe('NO_TIME_ON_ROUTE');
     expect(outboxRows().at(-1)?.payload).toMatchObject({
-      failureReason: 'STORE_CLOSED',
-      reason: 'Local cerrado',
+      failureReason: 'NO_TIME_ON_ROUTE',
+      reason: 'No alcancé a llegar',
     });
     const keys = outboxRows().map((row) => row.idempotencyKey);
     expect(new Set(keys).size).toBe(keys.length);
@@ -395,6 +395,51 @@ describe('SqliteVisitRepository', () => {
     expect(customer?.lost).toBe(true);
   });
 
+  it('removes the customer from a pending visit, with its other sales visits (API ADR 0055)', async () => {
+    const schedule = (type: 'ORDER' | 'COLLECTION', day: string) =>
+      repository.schedule(
+        { type, customerId: 'customer-1', scheduledAt: `${day}T15:00:00.000Z` },
+        SELLER,
+      );
+    const visit = await schedule('ORDER', '2026-10-15');
+    const sale = await schedule('ORDER', '2026-10-22');
+    const collection = await schedule('COLLECTION', '2026-10-22');
+
+    await expect(
+      repository.removeCustomer(visit.id, { reason: 'BUSINESS_CLOSED', detail: ' no ' }),
+    ).rejects.toBeInstanceOf(VisitLostReasonRequiredError);
+
+    const removed = await repository.removeCustomer(visit.id, {
+      reason: 'BUSINESS_CLOSED',
+      detail: '  Cerró el local  ',
+    });
+
+    expect(removed.status).toBe('CANCELLED');
+    expect(removed.cancellationReason).toBe('Cerró el local');
+    expect(removed.removedCustomer()).toBe(true);
+    // Only the visit itself is sent: the server cancels the others.
+    expect(outboxRows().map((row) => row.action)).toEqual([
+      'SCHEDULE',
+      'SCHEDULE',
+      'SCHEDULE',
+      'CANCEL',
+    ]);
+    expect(outboxRows().at(-1)?.payload).toEqual({
+      failureReason: 'NOT_INTERESTED',
+      reason: 'Cerró el local',
+      cancelledAt: '2026-10-14T09:00:00-05:00',
+      lost: { reason: 'BUSINESS_CLOSED', detail: 'Cerró el local' },
+    });
+
+    const other = await repository.findById(sale.id);
+    expect(other?.status).toBe('CANCELLED');
+    expect(other?.removedCustomer()).toBe(false);
+    expect((await repository.findById(collection.id))?.status).toBe('SCHEDULED');
+    const customer = db.select().from(customers).where(eq(customers.id, 'customer-1')).get();
+    expect(customer?.lost).toBe(true);
+    await expect(schedule('ORDER', '2026-10-29')).rejects.toBeInstanceOf(CustomerDeactivatedError);
+  });
+
   it('refuses a cancellation without reason or notes', async () => {
     const visit = await repository.schedule(
       { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
@@ -402,10 +447,10 @@ describe('SqliteVisitRepository', () => {
     );
 
     await expect(
-      repository.cancel(visit.id, { failureReason: 'HAS_STOCK', reason: 'Sin novedad' }),
+      repository.cancel(visit.id, { failureReason: 'STORE_CLOSED', reason: 'Sin novedad' }),
     ).rejects.toBeInstanceOf(VisitInvalidFailureReasonError);
     await expect(
-      repository.cancel(visit.id, { failureReason: 'STORE_CLOSED', reason: '' }),
+      repository.cancel(visit.id, { failureReason: 'OTHER', reason: '' }),
     ).rejects.toBeInstanceOf(VisitNotesRequiredError);
     expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE']);
   });

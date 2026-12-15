@@ -111,6 +111,8 @@ export interface CancelVisitRequestDto {
   failureReason: string;
   reason: string;
   cancelledAt?: string;
+  /** With the NOT_INTERESTED reason: the customer is removed (API ADR 0055). */
+  lost?: { reason: string; detail: string };
 }
 
 /** `GET /api/v1/visits/calendar` response (only what the app reads). */

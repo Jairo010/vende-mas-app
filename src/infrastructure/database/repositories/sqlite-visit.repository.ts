@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
 import { VisitEntity } from '@/core/entities/visit.entity';
-import { CustomerNotFoundError } from '@/core/errors/customer.errors';
+import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
   VisitAlreadyInProgressError,
   VisitCustomerNotInvoiceableError,
@@ -12,6 +12,7 @@ import {
 import type { ActorContext, IVisitRepositoryPort } from '@/core/ports/visit.repository.port';
 import type { GeoPoint } from '@/core/types/geo.types';
 import {
+  CUSTOMER_LOST_NOTE,
   isValidLoss,
   losesCustomer,
   MIN_LOST_DETAIL_LENGTH,
@@ -19,6 +20,7 @@ import {
   type CancelVisitInput,
   type CompleteVisitInput,
   type PostponeVisitInput,
+  type RemoveCustomerInput,
   type RescheduleVisitInput,
   type ScheduleVisitInput,
   type StartVisitInput,
@@ -123,6 +125,7 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
     return this.ctx.db().transaction((tx) => {
       const customer = this.requireCustomer(tx, input.customerId);
+      if (customer.lost) throw new CustomerDeactivatedError();
       if (
         VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER.includes(input.type) &&
         customer.status !== 'ACTIVE'
@@ -290,12 +293,7 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
       }
 
       // Deactivated at once: it leaves the lists of the phone (API ADR 0048).
-      if (loses) {
-        tx.update(customers)
-          .set({ lost: true, updatedAt: nowIso })
-          .where(eq(customers.id, visit.customerId))
-          .run();
-      }
+      if (loses) this.deactivateCustomer(tx, visit.customerId, nowIso);
 
       const payload: CompleteVisitRequestDto = {
         outcome: input.outcome,
@@ -379,6 +377,41 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
     });
   }
 
+  /** Cancels the pending visit and deactivates its customer, as the server does (API ADR 0055). */
+  public async removeCustomer(id: string, input: RemoveCustomerInput): Promise<VisitEntity> {
+    const now = this.ctx.now();
+    const nowIso = now.toISOString();
+
+    return this.ctx.db().transaction((tx) => {
+      const visit = this.loadOrThrow(tx, id);
+      visit.assertCanCancel();
+      if (!isValidLoss(input)) throw new VisitLostReasonRequiredError(MIN_LOST_DETAIL_LENGTH);
+      const detail = input.detail.trim();
+
+      tx.update(visits)
+        .set({
+          status: 'CANCELLED',
+          cancellationReason: detail,
+          failureReason: 'NOT_INTERESTED',
+          syncStatus: 'PENDING',
+          updatedAt: nowIso,
+        })
+        .where(eq(visits.id, id))
+        .run();
+      this.deactivateCustomer(tx, visit.customerId, nowIso);
+
+      const payload: CancelVisitRequestDto = {
+        failureReason: 'NOT_INTERESTED',
+        reason: detail,
+        cancelledAt: toZonedIsoString(now),
+        lost: { reason: input.reason, detail },
+      };
+      this.enqueue(tx, id, 'CANCEL', compact(payload), now);
+
+      return this.loadOrThrow(tx, id);
+    });
+  }
+
   public async postpone(id: string, input: PostponeVisitInput): Promise<VisitEntity> {
     const now = this.ctx.now();
     const nowIso = now.toISOString();
@@ -415,6 +448,28 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
       return this.loadOrThrow(tx, id);
     });
+  }
+
+  /**
+   * The customer leaves the lists, and its pending sales visits the agenda, without waiting for
+   * the sync. Nothing is queued for those visits: the server cancels them by itself. Collections
+   * stay while it owes (API ADR 0048).
+   */
+  private deactivateCustomer(tx: DbExecutor, customerId: string, nowIso: string): void {
+    tx.update(customers)
+      .set({ lost: true, updatedAt: nowIso })
+      .where(eq(customers.id, customerId))
+      .run();
+    tx.update(visits)
+      .set({ status: 'CANCELLED', cancellationReason: CUSTOMER_LOST_NOTE, updatedAt: nowIso })
+      .where(
+        and(
+          eq(visits.customerId, customerId),
+          eq(visits.status, 'SCHEDULED'),
+          ne(visits.type, 'COLLECTION'),
+        ),
+      )
+      .run();
   }
 
   private enqueue(

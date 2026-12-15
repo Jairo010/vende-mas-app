@@ -72,6 +72,14 @@ export interface VisitProps {
   updatedAt: string;
 }
 
+/** A visit moved away from a day, as that day remembers it (app ADR 0033). */
+export interface RescheduledVisit {
+  /** The visit as it is now: its date is the new one. */
+  visit: VisitEntity;
+  /** Local day it left (YYYY-MM-DD). */
+  fromDay: string;
+}
+
 const assertAllowedReason = (
   reason: VisitFailureReason | null | undefined,
   allowed: readonly VisitFailureReason[],

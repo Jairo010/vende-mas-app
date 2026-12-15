@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { CalendarDays, ClipboardList, ListChecks } from 'lucide-react-native';
-import type { VisitEntity } from '@/core/entities/visit.entity';
+import type { RescheduledVisit, VisitEntity } from '@/core/entities/visit.entity';
 import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
 import { es } from '@/shared/i18n/es';
@@ -23,6 +23,8 @@ export interface AgendaDayDetailsProps {
   summary: DaySummary | undefined;
   /** The month's own tasks: only the ones of `date` are listed. */
   visits: readonly VisitEntity[];
+  /** The month's tasks moved to another day: only the ones that left `date` are listed. */
+  rescheduled?: readonly RescheduledVisit[];
   onOpenDay: (date: DateKey) => void;
   onOpenVisit: (visit: VisitEntity) => void;
 }
@@ -37,6 +39,7 @@ export function AgendaDayDetails({
   today,
   summary,
   visits,
+  rescheduled = [],
   onOpenDay,
   onOpenVisit,
 }: AgendaDayDetailsProps) {
@@ -49,6 +52,7 @@ export function AgendaDayDetails({
     );
     return { pending: split.sections.flatMap((section) => section.visits), done: split.done };
   }, [date, visits]);
+  const moved = rescheduled.filter(({ fromDay }) => fromDay === date);
   const listed = tasks.pending.length + tasks.done.length;
   const Icon = tense === 'today' ? ListChecks : tense === 'past' ? ClipboardList : CalendarDays;
   const label =
@@ -73,7 +77,7 @@ export function AgendaDayDetails({
         <Text className="text-sm text-muted-foreground">{t.noTasks}</Text>
       )}
 
-      {summary || listed > 0 ? (
+      {summary || listed > 0 || moved.length > 0 ? (
         <Button
           testID="agenda-day-sheet-open"
           leftIcon={<Icon size={18} color={colors.primaryForeground} />}
@@ -97,6 +101,17 @@ export function AgendaDayDetails({
         </View>
       ) : summary ? (
         <Text className="text-xs text-muted-foreground">{s.notOnPhone}</Text>
+      ) : null}
+
+      {moved.length > 0 ? (
+        <View className="gap-2">
+          <Text className="text-xs font-semibold uppercase text-muted-foreground">
+            {es.agenda.rescheduledSection} ({moved.length})
+          </Text>
+          {moved.map(({ visit }) => (
+            <DayTaskCard key={visit.id} visit={visit} rescheduled />
+          ))}
+        </View>
       ) : null}
     </View>
   );

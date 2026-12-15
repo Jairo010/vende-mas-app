@@ -105,3 +105,17 @@ describe('DayTaskCard', () => {
     expect(screen.getByTestId('day-task-v')).toHaveAccessibilityState({ disabled: true });
   });
 });
+
+describe('A task moved to another day (app ADR 0033)', () => {
+  it('says where it went and does not open', async () => {
+    await render(
+      <DayTaskCard
+        visit={visit({ id: 'moved', scheduledAt: '2026-12-24T05:00:00.000Z' })}
+        rescheduled
+      />,
+    );
+
+    expect(screen.getByText(/^Reprogramada · .*24/)).toBeTruthy();
+    expect(screen.getByTestId('day-rescheduled-moved')).toBeDisabled();
+  });
+});

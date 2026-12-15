@@ -1,7 +1,13 @@
 import { ReceivableEntity } from '@/core/entities/receivable.entity';
 import { collectionOrder, splitCollection, totalDebt } from '@/core/value-objects/collection-split';
 
-const invoice = (id: string, total: number, dueDate: string, paidAmount = 0) =>
+const invoice = (
+  id: string,
+  total: number,
+  dueDate: string,
+  paidAmount = 0,
+  issuedAt = '2026-09-01T17:00:00.000Z',
+) =>
   ReceivableEntity.create({
     id,
     customerId: 'customer-1',
@@ -11,7 +17,7 @@ const invoice = (id: string, total: number, dueDate: string, paidAmount = 0) =>
     source: 'BILLING',
     documentNumber: id,
     planType: 'SINGLE',
-    issuedAt: '2026-09-01T17:00:00.000Z',
+    issuedAt,
     total,
     paidAmount,
     externalPaidAmount: 0,
@@ -40,6 +46,24 @@ describe('splitCollection (API ADR 0053)', () => {
     ).toEqual([
       ['small', 40],
       ['big', 20],
+    ]);
+  });
+
+  it('pays the oldest invoice first, even if a newer one falls due before (API ADR 0056)', () => {
+    const newer = invoice('newer', 40, '2026-11-15T17:00:00.000Z', 0, '2026-11-01T17:00:00.000Z');
+    const oldest = invoice(
+      'oldest',
+      100,
+      '2026-12-20T17:00:00.000Z',
+      0,
+      '2026-10-01T17:00:00.000Z',
+    );
+
+    expect(
+      splitCollection([newer, oldest], 110).map((part) => [part.receivable.id, part.amount]),
+    ).toEqual([
+      ['oldest', 100],
+      ['newer', 10],
     ]);
   });
 

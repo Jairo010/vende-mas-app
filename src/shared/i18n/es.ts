@@ -128,6 +128,7 @@ export const es = {
       COLLECTION: 'Cobros',
     },
     doneSection: 'Hechas',
+    rescheduledSection: 'Reprogramadas',
     doneHint: 'Ya no se abren aquí: las ves en Terminadas.',
     viewDone: (total: number) => `Terminadas (${total})`,
     allDone: 'No te queda nada pendiente este día',
@@ -403,6 +404,7 @@ export const es = {
       reason: (detail: string) => `Motivo: ${detail}`,
     },
     reschedule: {
+      movedTo: (day: string) => `Reprogramada · ${day}`,
       title: 'Reprogramar visita',
       confirm: 'Reprogramar',
       chooseDay: 'Elige el día',
@@ -435,6 +437,7 @@ export const es = {
       started: 'Visita iniciada',
       completed: 'Visita finalizada',
       rescheduled: 'Visita reprogramada',
+      rescheduledTo: (day: string) => `Quedó para el ${day}.`,
       cancelled: 'Visita cancelada',
       customerRemoved: 'Cliente desactivado',
       postponed: 'La visita pasó al final de tu ruta',
@@ -838,13 +841,7 @@ export const es = {
     },
     register: 'Registrar cobro',
     form: {
-      /** Who the money is for (API ADR 0053). */
-      target: {
-        ALL: 'Todas las facturas',
-        ONE: 'Una factura',
-      },
-      allHint: 'Se paga primero la que vence antes; lo que sobra pasa a la siguiente.',
-      document: 'Documento a pagar',
+      allHint: 'Se abona a la factura más antigua; lo que sobra pasa a la siguiente.',
       amount: 'Monto',
       amountPlaceholder: '0.00',
       quickInstallment: 'Cuota',
@@ -862,7 +859,10 @@ export const es = {
       checkDate: 'Fecha del cheque',
       checkDateHint: 'Si el cheque es posfechado, elige la fecha escrita en él.',
       photo: 'Foto del comprobante',
-      photoHint: 'Opcional: foto de la transferencia, la papeleta o el cheque.',
+      photoHint: {
+        TRANSFER: 'Toma una foto del comprobante: con ella la oficina valida la transferencia.',
+        CHECK: 'Opcional: foto del cheque.',
+      },
       takePhoto: 'Tomar foto',
       retakePhoto: 'Tomar otra',
       notes: 'Notas',

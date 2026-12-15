@@ -1,6 +1,11 @@
 export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'DEPOSIT', 'CHECK', 'CARD'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+/** What the seller can register now (app ADR 0033); the others stay for older payments. */
+export const COLLECTION_METHODS: readonly PaymentMethod[] = ['CASH', 'TRANSFER', 'CHECK'];
+/** Methods with a receipt to photograph. */
+export const METHODS_WITH_PHOTO: readonly PaymentMethod[] = ['TRANSFER', 'CHECK'];
+
 /** What each method needs so the office can reconcile it (same rule as the API). */
 export const METHODS_REQUIRING_REFERENCE: readonly PaymentMethod[] = [
   'TRANSFER',
@@ -47,7 +52,7 @@ export interface PaymentPlan {
 
 /**
  * Money collected: for one document (`receivableId`), or for the customer's debt (`customerId`),
- * split across their open documents, the one due first first (API ADR 0053).
+ * split across their open documents, the oldest first (API ADR 0056).
  */
 export interface RegisterPaymentInput {
   receivableId?: string;

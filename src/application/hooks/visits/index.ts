@@ -6,6 +6,7 @@ export * from './use-schedule-visit';
 export * from './use-start-visit';
 export * from './use-complete-visit';
 export * from './use-reschedule-visit';
+export * from './use-rescheduled-visits';
 export * from './use-cancel-visit';
 export * from './use-remove-customer';
 export * from './use-postpone-visit';

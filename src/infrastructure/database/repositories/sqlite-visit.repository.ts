@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
-import { VisitEntity } from '@/core/entities/visit.entity';
+import { VisitEntity, type RescheduledVisit } from '@/core/entities/visit.entity';
 import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
   VisitAlreadyInProgressError,
@@ -45,7 +45,7 @@ import {
   registerPendingPhoto,
   type DbExecutor,
 } from '../outbox-writer';
-import { customers, visits } from '../schema';
+import { customers, visitReschedules, visits } from '../schema';
 import { defaultRepositoryContext, type RepositoryContext } from './repository.context';
 
 function toLocationDto(location?: GeoPoint) {
@@ -88,6 +88,31 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
   public async findById(id: string): Promise<VisitEntity | null> {
     return this.load(this.ctx.db(), id);
+  }
+
+  public async findRescheduledFrom(range: {
+    from: string;
+    to: string;
+  }): Promise<RescheduledVisit[]> {
+    return (
+      this.ctx
+        .db()
+        .select()
+        .from(visitReschedules)
+        .innerJoin(visits, eq(visits.id, visitReschedules.visitId))
+        .leftJoin(customers, eq(customers.id, visits.customerId))
+        .where(
+          and(gte(visitReschedules.fromDay, range.from), lte(visitReschedules.fromDay, range.to)),
+        )
+        .orderBy(asc(visits.scheduledAt))
+        .all()
+        .map((row) => ({
+          visit: VisitRowMapper.toDomain(row.visits, row.customers),
+          fromDay: row.visit_reschedules.fromDay,
+        }))
+        // Back on that day (moved again, or the server kept it there): it is a task of the day.
+        .filter(({ visit, fromDay }) => toDateKey(visit.scheduledAt) !== fromDay)
+    );
   }
 
   public async findByCustomer(customerId: string, limit = 50): Promise<VisitEntity[]> {
@@ -334,6 +359,12 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
         })
         .where(eq(visits.id, id))
         .run();
+
+      // The day it leaves keeps showing it as rescheduled (app ADR 0033).
+      const fromDay = toDateKey(visit.scheduledAt);
+      if (fromDay !== toDateKey(scheduledAt)) {
+        tx.insert(visitReschedules).values({ visitId: id, fromDay }).onConflictDoNothing().run();
+      }
 
       const payload: RescheduleVisitRequestDto = {
         scheduledAt: toZonedIsoString(scheduledAt),

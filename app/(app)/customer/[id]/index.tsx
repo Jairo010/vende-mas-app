@@ -198,13 +198,10 @@ export default function CustomerDetailScreen() {
         {customer.canTakeOrders() && modules.has('COLLECTIONS') ? (
           <CollectionPanel
             customerId={customer.id}
-            onCollect={(receivable) =>
+            onCollect={() =>
               router.push({
                 pathname: '/(app)/payment/new',
-                params: {
-                  customerId: customer.id,
-                  ...(receivable && { receivableId: receivable.id }),
-                },
+                params: { customerId: customer.id },
               })
             }
           />

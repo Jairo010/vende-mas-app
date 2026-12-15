@@ -1,4 +1,4 @@
-import type { VisitEntity } from '../entities/visit.entity';
+import type { RescheduledVisit, VisitEntity } from '../entities/visit.entity';
 import type {
   CancelVisitInput,
   CompleteVisitInput,
@@ -23,6 +23,8 @@ export interface ActorContext {
 export interface IVisitRepositoryPort {
   findByRange(filter: VisitFilter): Promise<VisitEntity[]>;
   findById(id: string): Promise<VisitEntity | null>;
+  /** Visits moved on this device from those local days (inclusive) to another one. */
+  findRescheduledFrom(range: { from: string; to: string }): Promise<RescheduledVisit[]>;
   /** History of a customer, most recent first. */
   findByCustomer(customerId: string, limit?: number): Promise<VisitEntity[]>;
   /** The visit the seller is currently in (check-in done, no check-out yet). */

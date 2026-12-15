@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
+import { useRescheduledVisits } from '@/application/hooks/visits/use-rescheduled-visits';
 import { useVisitResults } from '@/application/hooks/visits/use-visit-results';
 import { useVisits } from '@/application/hooks/visits/use-visits';
 import { useNow } from '@/shared/hooks/use-now';
@@ -38,7 +39,12 @@ export function useAgendaMonth(month: MonthKey) {
     () => monthVisits.filter((visit) => visit.isAssignedTo(user?.id)),
     [monthVisits, user?.id],
   );
+  const { rescheduled: moved } = useRescheduledVisits(range);
+  const rescheduled = useMemo(
+    () => moved.filter(({ visit }) => visit.isAssignedTo(user?.id)),
+    [moved, user?.id],
+  );
   const summaries = useMemo(() => summarizeDays(visits, results, today), [visits, results, today]);
 
-  return { today, range, visits, summaries, isLoading, refetchResults: refetch };
+  return { today, range, visits, rescheduled, summaries, isLoading, refetchResults: refetch };
 }

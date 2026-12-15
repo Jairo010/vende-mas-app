@@ -208,6 +208,32 @@ describe('SqliteVisitRepository', () => {
     expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE', 'SCHEDULE', 'START']);
   });
 
+  it('remembers on the day it left that the visit was rescheduled (app ADR 0033)', async () => {
+    const visit = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
+      SELLER,
+    );
+    const october14 = { from: '2026-10-14', to: '2026-10-14' };
+
+    // Another time of the same day: still a task of that day.
+    await repository.reschedule(visit.id, { scheduledAt: '2026-10-14T20:00:00.000Z' });
+    expect(await repository.findRescheduledFrom(october14)).toEqual([]);
+
+    await repository.reschedule(visit.id, { scheduledAt: '2026-10-29T15:00:00.000Z' });
+    const [moved, ...others] = await repository.findRescheduledFrom(october14);
+    expect(others).toEqual([]);
+    expect(moved?.fromDay).toBe('2026-10-14');
+    expect(moved?.visit.scheduledAt).toBe('2026-10-29T15:00:00.000Z');
+    expect(moved?.visit.customer?.tradeName).toBe('Lubricadora El Pana');
+    expect(await repository.findRescheduledFrom({ from: '2026-10-15', to: '2026-10-31' })).toEqual(
+      [],
+    );
+
+    // Back on its first day: a task again, not a trace.
+    await repository.reschedule(visit.id, { scheduledAt: '2026-10-14T21:00:00.000Z' });
+    expect(await repository.findRescheduledFrom(october14)).toEqual([]);
+  });
+
   it('stops being left for later once rescheduled', async () => {
     const visit = await repository.schedule(
       { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },

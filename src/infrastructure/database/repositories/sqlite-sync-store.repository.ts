@@ -24,6 +24,7 @@ import {
   receivables,
   routeDays,
   syncMeta,
+  visitReschedules,
   visits,
   zones,
 } from '../schema';
@@ -202,6 +203,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
         orderItems,
         orders,
         visits,
+        visitReschedules,
         customers,
         products,
         productFitments,

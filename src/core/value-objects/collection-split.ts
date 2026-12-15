@@ -15,14 +15,14 @@ function firstDueDate(receivable: ReceivableEntity): number {
   return unpaid.length > 0 ? Math.min(...unpaid) : new Date(receivable.issuedAt).getTime();
 }
 
-/** Open documents in the order a collection pays them: what falls due first, then the oldest. */
+/** Open documents in the order a collection pays them: the oldest first (API ADR 0056). */
 export function collectionOrder(receivables: readonly ReceivableEntity[]): ReceivableEntity[] {
   return receivables
     .filter((receivable) => receivable.isOpen())
     .sort(
       (a, b) =>
-        firstDueDate(a) - firstDueDate(b) ||
         new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime() ||
+        firstDueDate(a) - firstDueDate(b) ||
         a.id.localeCompare(b.id),
     );
 }
@@ -38,7 +38,7 @@ export function totalDebt(receivables: readonly ReceivableEntity[]): number {
 
 /**
  * Splits money collected from a customer across their open documents, the same rule as the
- * server (API ADR 0053): the one due first is settled before the next gets anything. $60 on
+ * server (API ADR 0056): the oldest one is settled before the next gets anything. $60 on
  * invoices of $40 and $200 settles the first and leaves $180 on the second. Whatever is above
  * the whole debt is left out: the caller checks the amount first.
  */

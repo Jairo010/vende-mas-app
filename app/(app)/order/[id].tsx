@@ -215,7 +215,7 @@ export default function OrderDetailScreen() {
                   onPress={() =>
                     router.push({
                       pathname: '/(app)/payment/new',
-                      params: { customerId: order.customerId, receivableId: receivable.id },
+                      params: { customerId: order.customerId },
                     })
                   }
                 >

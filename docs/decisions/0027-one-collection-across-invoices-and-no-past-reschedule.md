@@ -1,6 +1,6 @@
 # 0027. One collection across several invoices, and no rescheduling to past days
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR 0033 (no more choosing an invoice; the oldest goes first)
 - **Date**: 2026-12-09
 - **Related**: API ADR 0053 (one collection across several documents), API ADR 0054 (no
   rescheduling to past days), API ADR 0044 (payment balances).

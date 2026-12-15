@@ -58,7 +58,7 @@ import {
   type VisitWorkErrors,
 } from '@/presentation/features/visits/visit-work-panel';
 import { useNow } from '@/shared/hooks/use-now';
-import { formatDate, toDateKey, todayKey } from '@/shared/utils/date';
+import { formatDate, formatDayLabel, toDateKey, todayKey } from '@/shared/utils/date';
 import { followUpNeed, suggestNextVisitType } from '@/core/value-objects/next-visit';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
 import { es } from '@/shared/i18n/es';
@@ -197,13 +197,12 @@ export default function VisitScreen() {
   const openSale = (order: { id: string }) =>
     router.push({ pathname: '/(app)/order/[id]', params: { id: order.id } });
 
-  const collect = (receivable?: { id: string }) =>
+  const collect = () =>
     router.push({
       pathname: '/(app)/payment/new',
       params: {
         customerId: visit.customerId,
         visitId: visit.id,
-        ...(receivable && { receivableId: receivable.id }),
       },
     });
 
@@ -315,7 +314,12 @@ export default function VisitScreen() {
     try {
       await rescheduleVisit({ id: visit.id, scheduledAt, hasScheduledTime });
       setOpenSheet(null);
-      notify.success(es.visits.toasts.rescheduled);
+      notify.success(
+        es.visits.toasts.rescheduled,
+        es.visits.toasts.rescheduledTo(formatDayLabel(toDateKey(scheduledAt))),
+      );
+      // Back to the other tasks: the day it left shows it as rescheduled (app ADR 0033).
+      goBack();
     } catch (error) {
       notify.error(error);
     }

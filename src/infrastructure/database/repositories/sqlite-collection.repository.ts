@@ -170,7 +170,7 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
 
   /**
    * Applies the money now and queues one PAYMENT CREATE. One document (`receivableId`), or the
-   * customer's debt (`customerId`): split the one due first first, one payment per document,
+   * customer's debt (`customerId`): split the oldest first, one payment per document,
    * all in one collection with one receipt (API ADR 0053). Returns the first payment.
    */
   public async registerPayment(
@@ -307,7 +307,7 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     });
   }
 
-  /** Where the money goes: the document chosen, or the customer's documents due first first. */
+  /** Where the money goes: the document chosen, or the customer's documents, the oldest first. */
   private partsOf(db: DbExecutor, input: RegisterPaymentInput): CollectionPart[] {
     if (input.receivableId) {
       const receivable = this.load(db, input.receivableId);

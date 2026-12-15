@@ -5,7 +5,6 @@ import { useCustomerBalance } from '@/application/hooks/collections/use-customer
 import { usePayments } from '@/application/hooks/collections/use-payments';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
 import type { PaymentEntity } from '@/core/entities/payment.entity';
-import type { ReceivableEntity } from '@/core/entities/receivable.entity';
 import { Card } from '@/presentation/components/ui/card';
 import { es } from '@/shared/i18n/es';
 import { CustomerBalanceCard } from './customer-balance-card';
@@ -16,12 +15,12 @@ export interface CollectionPanelProps {
   customerId: string;
   /** Payments registered in this visit are listed apart. */
   visitId?: string;
-  /** Collect a document (or, without one, let the seller choose). */
-  onCollect: (receivable?: ReceivableEntity) => void;
+  /** Collect from the customer: the oldest document is settled first. */
+  onCollect: () => void;
   onOpenPayment?: (payment: PaymentEntity) => void;
 }
 
-/** What the customer owes, document by document, and what was collected in this visit. */
+/** What the customer owes in all, document by document, and what was collected in this visit. */
 export function CollectionPanel({
   customerId,
   visitId,
@@ -38,7 +37,22 @@ export function CollectionPanel({
 
   return (
     <View className="gap-4">
-      <CustomerBalanceCard balance={balance} onCollect={() => onCollect()} />
+      <CustomerBalanceCard balance={balance} onCollect={onCollect} />
+
+      {receivables.length > 0 ? (
+        <View className="gap-3">
+          <Text className="text-base font-semibold text-foreground">
+            {es.collections.receivables}
+          </Text>
+          {receivables.map((receivable) => (
+            <ReceivableCard
+              key={receivable.id}
+              receivable={receivable}
+              overdue={receivable.overdueAmount(now, settings.overdueGraceDays)}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {visitId ? (
         <Card className="overflow-hidden p-0">
@@ -56,22 +70,6 @@ export function CollectionPanel({
             </View>
           ))}
         </Card>
-      ) : null}
-
-      {receivables.length > 0 ? (
-        <View className="gap-3">
-          <Text className="text-base font-semibold text-foreground">
-            {es.collections.receivables}
-          </Text>
-          {receivables.map((receivable) => (
-            <ReceivableCard
-              key={receivable.id}
-              receivable={receivable}
-              overdue={receivable.overdueAmount(now, settings.overdueGraceDays)}
-              onCollect={onCollect}
-            />
-          ))}
-        </View>
       ) : null}
     </View>
   );

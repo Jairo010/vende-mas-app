@@ -99,6 +99,23 @@ export const visits = sqliteTable(
   ],
 );
 
+/**
+ * Days a visit was moved away from on this device (app ADR 0033): the day keeps showing it as
+ * rescheduled. Local only, never synced: where it went is read from the visit itself.
+ */
+export const visitReschedules = sqliteTable(
+  'visit_reschedules',
+  {
+    visitId: text('visit_id').notNull(),
+    /** Local day it left (YYYY-MM-DD). */
+    fromDay: text('from_day').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.visitId, table.fromDay] }),
+    index('visit_reschedules_from_day_idx').on(table.fromDay),
+  ],
+);
+
 export const categories = sqliteTable('categories', {
   id: text('id').primaryKey(),
   code: text('code').notNull(),

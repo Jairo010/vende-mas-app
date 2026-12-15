@@ -6,6 +6,7 @@ import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { useZones } from '@/application/hooks/customers/use-zones';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
+import { useRescheduledVisits } from '@/application/hooks/visits/use-rescheduled-visits';
 import { useVisitInProgress } from '@/application/hooks/visits/use-visit-in-progress';
 import { useVisits } from '@/application/hooks/visits/use-visits';
 import type { VisitEntity } from '@/core/entities/visit.entity';
@@ -83,6 +84,8 @@ export default function DayScreen() {
       ),
     [visits, date, user?.id],
   );
+  const { rescheduled } = useRescheduledVisits(useMemo(() => ({ from: date, to: date }), [date]));
+  const moved = rescheduled.filter(({ visit }) => visit.isAssignedTo(user?.id));
   const { sections, done } = useMemo(() => splitDayTasks(dayVisits, date), [dayVisits, date]);
   const zoneNames = useMemo(() => new Map(zones.map((zone) => [zone.id, zone.name])), [zones]);
   const zoneOf = (visit: VisitEntity) =>
@@ -111,7 +114,7 @@ export default function DayScreen() {
         </View>
       );
     }
-    if (dayVisits.length === 0) {
+    if (dayVisits.length === 0 && moved.length === 0) {
       return (
         <EmptyState
           icon={<CalendarDays size={32} color={colors.mutedForeground} />}
@@ -188,6 +191,14 @@ export default function DayScreen() {
                 zoneName={zoneOf(visit)}
                 onPress={visit.id === pendingFollowUpId ? openVisit : undefined}
               />
+            ))}
+          </Section>
+        ) : null}
+
+        {moved.length > 0 ? (
+          <Section title={es.agenda.rescheduledSection} count={moved.length}>
+            {moved.map(({ visit }) => (
+              <DayTaskCard key={visit.id} visit={visit} zoneName={zoneOf(visit)} rescheduled />
             ))}
           </Section>
         ) : null}

@@ -107,7 +107,7 @@ export default function MonthScreen() {
   const [month, setMonth] = useState<MonthKey>(() => params.month ?? monthOf(todayKey(new Date())));
   const [direction, setDirection] = useState<1 | -1>(1);
   const [selected, setSelected] = useState<DateKey | null>(null);
-  const { today, visits, summaries } = useAgendaMonth(month);
+  const { today, visits, rescheduled, summaries } = useAgendaMonth(month);
   const savedZoom = useAppStore((state) => state.monthZoom);
   const landscape = useAppStore((state) => state.monthLandscape);
   const setLandscape = useAppStore((state) => state.setMonthLandscape);
@@ -277,6 +277,7 @@ export default function MonthScreen() {
   const dayProps = {
     today,
     visits,
+    rescheduled,
     onOpenDay: openDay,
     onOpenVisit: openVisit,
     onClose: () => setSelected(null),

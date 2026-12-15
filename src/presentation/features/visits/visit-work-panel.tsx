@@ -3,7 +3,6 @@ import { FileText } from 'lucide-react-native';
 import { VisitEntity } from '@/core/entities/visit.entity';
 import type { OrderEntity } from '@/core/entities/order.entity';
 import type { PaymentEntity } from '@/core/entities/payment.entity';
-import type { ReceivableEntity } from '@/core/entities/receivable.entity';
 import type { VisitFailureReason, VisitOutcome } from '@/core/types/visit.types';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
@@ -44,8 +43,8 @@ export interface VisitWorkPanelProps {
   onTakeOrder: () => void;
   /** Opens a sale taken in this visit (it can still be edited, API ADR 0048). */
   onOpenOrder?: (order: OrderEntity) => void;
-  /** Collection visits: register a payment (optionally for one document). */
-  onCollect: (receivable?: ReceivableEntity) => void;
+  /** Collection visits: register a payment. */
+  onCollect: () => void;
   onOpenPayment: (payment: PaymentEntity) => void;
 }
 

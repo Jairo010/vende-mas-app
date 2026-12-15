@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,10 +13,10 @@ import {
 } from '@/application/schemas/payment.schema';
 import { ReceivableEntity } from '@/core/entities/receivable.entity';
 import {
+  COLLECTION_METHODS,
   METHODS_REQUIRING_BANK,
   METHODS_REQUIRING_REFERENCE,
-  PAYMENT_METHODS,
-  type PaymentMethod,
+  METHODS_WITH_PHOTO,
 } from '@/core/types/collection.types';
 import { splitCollection, totalDebt } from '@/core/value-objects/collection-split';
 import { allocatePayment, fromCents, toCents } from '@/core/value-objects/payment-schedule';
@@ -32,12 +32,6 @@ import { formatCurrency } from '@/shared/utils/format-currency';
 import { useThemeColors } from '@/theme';
 import { PAYMENT_METHOD_VISUALS } from './payment-method-visuals';
 
-const PHOTO_METHODS: readonly PaymentMethod[] = ['TRANSFER', 'DEPOSIT', 'CHECK'];
-
-/** All the customer's documents, the one due first first (API ADR 0053), or one chosen. */
-export type PaymentTarget = 'ALL' | 'ONE';
-const TARGETS: readonly PaymentTarget[] = ['ALL', 'ONE'];
-
 /** Label of a document in lists: "Factura 001-001-000040". */
 export const documentLabel = (receivable: ReceivableEntity) =>
   `${es.collections.sources[receivable.source]} ${
@@ -47,11 +41,6 @@ const PREVIEW_HEIGHT = 160;
 
 export interface PaymentFormProps {
   receivables: readonly ReceivableEntity[];
-  /** With more than one document: all of them, or the one in `receivableId`. */
-  target: PaymentTarget;
-  onChangeTarget: (target: PaymentTarget) => void;
-  receivableId: string;
-  onChangeReceivable: (id: string) => void;
   overdueOf: (receivable: ReceivableEntity) => number;
   photoUri: string | null;
   onTakePhoto: () => void;
@@ -61,16 +50,12 @@ export interface PaymentFormProps {
 }
 
 /**
- * Amount (with shortcuts: next installment, overdue, full balance), method and the data that
- * method needs, optional receipt photo. For all the documents it shows how the money is split;
- * never more than what is owed.
+ * Money from a customer, whatever documents they owe: it settles the oldest one first and goes on
+ * with the next (app ADR 0033), and shows how each is left. Amount (with shortcuts), method, the
+ * data that method needs and a photo of the receipt. Never more than what is owed.
  */
 export function PaymentForm({
   receivables,
-  target,
-  onChangeTarget,
-  receivableId,
-  onChangeReceivable,
   overdueOf,
   photoUri,
   onTakePhoto,
@@ -79,13 +64,13 @@ export function PaymentForm({
   isSubmitting,
 }: PaymentFormProps) {
   const colors = useThemeColors();
-  const all = target === 'ALL' && receivables.length > 1;
-  const receivable = all ? null : (receivables.find((item) => item.id === receivableId) ?? null);
+  const all = receivables.length > 1;
+  const receivable = all ? null : (receivables[0] ?? null);
   const debt = useMemo(() => totalDebt(receivables), [receivables]);
   const balanceRef = useRef(0);
   const balance = all ? debt : (receivable?.balance ?? 0);
   useEffect(() => {
-    // The schema reads the balance of the document selected when it validates.
+    // The schema reads the balance when it validates.
     balanceRef.current = balance;
   }, [balance]);
   const schema = useMemo(() => createPaymentSchema(() => balanceRef.current), []);
@@ -197,36 +182,6 @@ export function PaymentForm({
 
   return (
     <View className="gap-4">
-      {receivables.length > 1 ? (
-        <View className="flex-row rounded-xl bg-muted p-1">
-          {TARGETS.map((option) => {
-            const selected = option === target;
-            return (
-              <Pressable
-                key={option}
-                testID={`payment-target-${option}`}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  onChangeTarget(option);
-                  if (isSubmitted) void trigger('amount');
-                }}
-                className={`flex-1 items-center rounded-lg py-2 ${selected ? 'bg-card' : ''}`}
-              >
-                <Text
-                  className={`text-sm font-semibold ${
-                    selected ? 'text-foreground' : 'text-muted-foreground'
-                  }`}
-                >
-                  {es.collections.form.target[option]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
       {all ? (
         <Card className="gap-1 p-4">
           <View className="flex-row items-center justify-between">
@@ -236,45 +191,6 @@ export function PaymentForm({
             <Text className="text-sm font-bold text-foreground">{formatCurrency(debt)}</Text>
           </View>
           <Text className="text-xs text-muted-foreground">{es.collections.form.allHint}</Text>
-        </Card>
-      ) : receivables.length > 1 ? (
-        <Card className="gap-2 p-4">
-          <Text className="text-sm font-medium text-foreground">
-            {es.collections.form.document}
-          </Text>
-          {receivables.map((item) => {
-            const selected = item.id === receivableId;
-            const overdue = overdueOf(item);
-            return (
-              <Pressable
-                key={item.id}
-                testID={`payment-receivable-${item.id}`}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  onChangeReceivable(item.id);
-                  if (isSubmitted) void trigger('amount');
-                }}
-                className={`flex-row items-center justify-between rounded-xl border px-3 py-2.5 ${
-                  selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
-                }`}
-              >
-                <View className="mr-2 flex-1">
-                  <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>
-                    {documentLabel(item)}
-                  </Text>
-                  {overdue > 0 ? (
-                    <Text className="text-xs text-destructive">
-                      {es.collections.overdue} {formatCurrency(overdue)}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text className="text-sm font-bold text-foreground">
-                  {formatCurrency(item.balance)}
-                </Text>
-              </Pressable>
-            );
-          })}
         </Card>
       ) : null}
 
@@ -340,7 +256,7 @@ export function PaymentForm({
       <Card className="gap-3 p-4">
         <Text className="text-sm font-medium text-foreground">{es.collections.form.method}</Text>
         <View className="flex-row flex-wrap gap-2">
-          {PAYMENT_METHODS.map((option) => {
+          {COLLECTION_METHODS.map((option) => {
             const visual = PAYMENT_METHOD_VISUALS[option];
             const Icon = visual.icon;
             const selected = option === method;
@@ -424,12 +340,12 @@ export function PaymentForm({
         ) : null}
       </Card>
 
-      {PHOTO_METHODS.includes(method) ? (
+      {METHODS_WITH_PHOTO.includes(method) ? (
         <Card className="gap-3 p-4">
           <View>
             <Text className="text-sm font-medium text-foreground">{es.collections.form.photo}</Text>
             <Text className="mt-0.5 text-xs text-muted-foreground">
-              {es.collections.form.photoHint}
+              {es.collections.form.photoHint[method as 'TRANSFER' | 'CHECK']}
             </Text>
           </View>
           {photo ? (

@@ -24,6 +24,9 @@ Two things showed up in the first release APK:
   one is for and, on "Continuar", the phone asks them one after the other. Once answered, given or
   not, the screen does not come back. It follows the visit that still needs its next one
   (ADR 0015), on top of it.
+  - Only with a session, and its branch chosen. The signed-in area also mounts for a moment without
+    one; opening this screen then sent the user back and forth between it and the login, without
+    end (fixed on 2026-12-14, `__tests__/app/opening-navigation.test.tsx`).
 - **Each action checks its permission first** (`usePermissionGate`): starting or finishing a
   visit, saving a store's location (from its card or a quick prospect), opening the optimal route,
   and taking a photo. Without it the action does not happen, and a message says why:

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Stack, useRootNavigationState, useRouter } from 'expo-router';
 import { useDevicePermissions } from '@/application/hooks/device/use-device-permissions';
 import { useSyncRunner } from '@/application/hooks/sync/use-sync-runner';
+import { selectIsReadyToWork, useAuthStore } from '@/stores/auth.store';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 
 /**
@@ -10,22 +11,29 @@ import { useVisitDraftStore } from '@/stores/visit-draft.store';
  *   back to it;
  * - then, while a phone permission was never asked, the permissions screen comes on top
  *   (app ADR 0031).
+ *
+ * Only with a session ready to work: this area also mounts for a moment without one, before the root
+ * layout sends the user to the login or to choose a branch. Opening a screen of this area then
+ * would bring them back here, and so on without end.
  */
 function useOpeningScreens() {
   const router = useRouter();
   const ready = Boolean(useRootNavigationState()?.key);
+  const readyToWork = useAuthStore(selectIsReadyToWork);
   const opened = useRef(false);
   const { unasked } = useDevicePermissions();
 
   useEffect(() => {
-    if (!ready || opened.current) return;
+    if (!ready || !readyToWork || opened.current) return;
     opened.current = true;
     const visitId = useVisitDraftStore.getState().pendingFollowUpId;
     if (visitId) router.push({ pathname: '/(app)/visit/[id]', params: { id: visitId } });
     void unasked().then((permissions) => {
+      // The session may have ended meanwhile.
+      if (!selectIsReadyToWork(useAuthStore.getState())) return;
       if (permissions.length > 0) router.push('/(app)/permissions');
     });
-  }, [ready, router, unasked]);
+  }, [ready, readyToWork, router, unasked]);
 }
 
 /**

@@ -2,7 +2,11 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { zustandMmkvStorage } from '@/infrastructure/storage/mmkv-storage.adapter';
 import type { AuthUser } from '@/core/types/auth.types';
-import { type CompanyProfile, resolveActiveBranch } from '@/core/types/company.types';
+import {
+  type CompanyProfile,
+  needsBranchChoice,
+  resolveActiveBranch,
+} from '@/core/types/company.types';
 import { configureBusiness, resetBusinessConfig } from '@/shared/config/business-config';
 
 /** Why the app signed the user out on its own (shown on the login screen). */
@@ -23,6 +27,12 @@ interface AuthState {
   clearSession: (reason?: SignOutReason) => void;
   setHydrated: (hydrated: boolean) => void;
 }
+
+/** Signed in and with the branch chosen: the only state the signed-in area is for. */
+export const selectIsReadyToWork = (
+  state: Pick<AuthState, 'isAuthenticated' | 'user' | 'activeBranchId'>,
+): boolean =>
+  state.isAuthenticated && !needsBranchChoice(state.user?.branches ?? [], state.activeBranchId);
 
 /** Dates and money follow the company of the session. */
 function applyCompany(company: CompanyProfile | null): void {

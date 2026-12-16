@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  notInArray,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 import { VisitEntity, type RescheduledVisit } from '@/core/entities/visit.entity';
 import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
@@ -15,7 +28,9 @@ import {
   CUSTOMER_LOST_NOTE,
   isValidLoss,
   losesCustomer,
+  MAX_RESCHEDULE_MONTHS,
   MIN_LOST_DETAIL_LENGTH,
+  REPLACED_VISIT_STATUSES,
   VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER,
   type CancelVisitInput,
   type CompleteVisitInput,
@@ -35,7 +50,7 @@ import type {
   ScheduleVisitRequestDto,
   StartVisitRequestDto,
 } from '@/infrastructure/api/dto/visit.dto';
-import { toDateKey, todayKey, toZonedIsoString } from '@/shared/utils/date';
+import { dayRange, shiftMonth, toDateKey, todayKey, toZonedIsoString } from '@/shared/utils/date';
 import type { CustomerRow } from '../mappers/customer-row.mapper';
 import { VisitRowMapper } from '../mappers/visit-row.mapper';
 import {
@@ -66,6 +81,8 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
       lte(visits.scheduledAt, filter.to),
     ];
     if (filter.statuses?.length) conditions.push(inArray(visits.status, filter.statuses));
+    // Another visit took their place: they are the history of the day, not its tasks.
+    else conditions.push(notInArray(visits.status, [...REPLACED_VISIT_STATUSES]));
     if (filter.customerId) conditions.push(eq(visits.customerId, filter.customerId));
     // The agenda leaves out the customers awaiting their route (API ADR 0046); asking for one
     // customer's visits still finds them.
@@ -94,25 +111,33 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
     from: string;
     to: string;
   }): Promise<RescheduledVisit[]> {
-    return (
-      this.ctx
-        .db()
-        .select()
-        .from(visitReschedules)
-        .innerJoin(visits, eq(visits.id, visitReschedules.visitId))
-        .leftJoin(customers, eq(customers.id, visits.customerId))
-        .where(
-          and(gte(visitReschedules.fromDay, range.from), lte(visitReschedules.fromDay, range.to)),
-        )
-        .orderBy(asc(visits.scheduledAt))
-        .all()
-        .map((row) => ({
-          visit: VisitRowMapper.toDomain(row.visits, row.customers),
-          fromDay: row.visit_reschedules.fromDay,
-        }))
-        // Back on that day (moved again, or the server kept it there): it is a task of the day.
-        .filter(({ visit, fromDay }) => toDateKey(visit.scheduledAt) !== fromDay)
-    );
+    const stayed = (
+      await this.findByRange({
+        from: dayRange(range.from).from,
+        to: dayRange(range.to).to,
+        statuses: [...REPLACED_VISIT_STATUSES],
+      })
+    ).map((visit) => ({ visit, fromDay: toDateKey(visit.scheduledAt) }));
+
+    // Moved on this phone before the old visit stayed on its day (app ADR 0033).
+    const traces = this.ctx
+      .db()
+      .select()
+      .from(visitReschedules)
+      .innerJoin(visits, eq(visits.id, visitReschedules.visitId))
+      .leftJoin(customers, eq(customers.id, visits.customerId))
+      .where(
+        and(gte(visitReschedules.fromDay, range.from), lte(visitReschedules.fromDay, range.to)),
+      )
+      .orderBy(asc(visits.scheduledAt))
+      .all()
+      .map((row) => ({
+        visit: VisitRowMapper.toDomain(row.visits, row.customers),
+        fromDay: row.visit_reschedules.fromDay,
+      }))
+      // Back on that day: it is a task of the day, or already listed above.
+      .filter(({ visit, fromDay }) => toDateKey(visit.scheduledAt) !== fromDay);
+    return [...stayed, ...traces];
   }
 
   public async findByCustomer(customerId: string, limit = 50): Promise<VisitEntity[]> {
@@ -345,35 +370,72 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
 
     return this.ctx.db().transaction((tx) => {
       const visit = this.loadOrThrow(tx, id);
-      visit.assertCanRescheduleTo(scheduledAt, todayKey(now), toDateKey);
-
-      tx.update(visits)
-        .set({
-          scheduledAt,
-          hasScheduledTime,
-          notes: input.notes ?? visit.notes,
-          postponedAt: null,
-          postponedUntil: null,
-          syncStatus: 'PENDING',
-          updatedAt: nowIso,
-        })
-        .where(eq(visits.id, id))
-        .run();
-
-      // The day it leaves keeps showing it as rescheduled (app ADR 0033).
-      const fromDay = toDateKey(visit.scheduledAt);
-      if (fromDay !== toDateKey(scheduledAt)) {
-        tx.insert(visitReschedules).values({ visitId: id, fromDay }).onConflictDoNothing().run();
-      }
-
+      const today = todayKey(now);
+      visit.assertCanRescheduleTo(
+        scheduledAt,
+        today,
+        shiftMonth(today, MAX_RESCHEDULE_MONTHS),
+        toDateKey,
+      );
       const payload: RescheduleVisitRequestDto = {
         scheduledAt: toZonedIsoString(scheduledAt),
         hasScheduledTime,
         notes: input.notes,
       };
-      this.enqueue(tx, id, 'RESCHEDULE', compact(payload), now);
 
-      return this.loadOrThrow(tx, id);
+      // Another time of the same day: the same visit.
+      if (toDateKey(visit.scheduledAt) === toDateKey(scheduledAt)) {
+        tx.update(visits)
+          .set({
+            scheduledAt,
+            hasScheduledTime,
+            notes: input.notes ?? visit.notes,
+            postponedAt: null,
+            postponedUntil: null,
+            syncStatus: 'PENDING',
+            updatedAt: nowIso,
+          })
+          .where(eq(visits.id, id))
+          .run();
+        this.enqueue(tx, id, 'RESCHEDULE', compact(payload), now);
+        return this.loadOrThrow(tx, id);
+      }
+
+      // Another day is another visit, and this one stays on its day as history (API ADR 0059). The
+      // server creates it with this id, so whatever is done to it offline reaches the right one.
+      const newVisitId = this.ctx.newId();
+      tx.insert(visits)
+        .values({
+          id: newVisitId,
+          type: visit.type,
+          status: 'SCHEDULED',
+          scheduledAt,
+          hasScheduledTime,
+          notes: input.notes ?? visit.notes,
+          sellerId: visit.sellerId,
+          sellerName: visit.sellerName,
+          createdById: visit.createdById,
+          customerId: visit.customerId,
+          parentVisitId: visit.parentVisitId,
+          syncStatus: 'PENDING',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .run();
+      tx.update(visits)
+        .set({
+          status: 'RESCHEDULED',
+          replacedById: newVisitId,
+          replacedByScheduledAt: scheduledAt,
+          replacedBySellerName: visit.sellerName,
+          syncStatus: 'PENDING',
+          updatedAt: nowIso,
+        })
+        .where(eq(visits.id, id))
+        .run();
+      this.enqueue(tx, id, 'RESCHEDULE', compact({ ...payload, newVisitId }), now);
+
+      return this.loadOrThrow(tx, newVisitId);
     });
   }
 

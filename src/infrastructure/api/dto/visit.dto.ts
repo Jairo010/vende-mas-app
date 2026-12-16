@@ -55,6 +55,8 @@ export interface VisitResponseDto {
   createdById: string;
   customerId: string;
   parentVisitId: string | null;
+  /** Missing on servers that predate API ADR 0059. */
+  replacedBy?: { id: string; scheduledAt: string; sellerName: string } | null;
   customer: VisitCustomerSummaryDto | null;
   seller: VisitSellerSummaryDto | null;
   createdAt: string;
@@ -96,6 +98,8 @@ export interface RescheduleVisitRequestDto {
   scheduledAt: string;
   hasScheduledTime: boolean;
   notes?: string;
+  /** Id of the visit that takes its place: another day, never another time of the same one. */
+  newVisitId?: string;
 }
 
 /** `POST /visits/:id/postpone` (sync: VISIT POSTPONE). */

@@ -3,8 +3,23 @@ import type { GeoPoint } from './geo.types';
 export const VISIT_TYPES = ['OPPORTUNITY', 'ORDER', 'COLLECTION'] as const;
 export type VisitType = (typeof VISIT_TYPES)[number];
 
-export const VISIT_STATUSES = ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
+export const VISIT_STATUSES = [
+  'SCHEDULED',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'CANCELLED',
+  'RESCHEDULED',
+  'REASSIGNED',
+] as const;
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
+
+/** Another visit took its place: history of its day, never a task of it (API ADR 0059). */
+export const REPLACED_VISIT_STATUSES: readonly VisitStatus[] = ['RESCHEDULED', 'REASSIGNED'];
+export const isReplacedStatus = (status: VisitStatus): boolean =>
+  REPLACED_VISIT_STATUSES.includes(status);
+
+/** Furthest a visit is moved from today (API ADR 0059). */
+export const MAX_RESCHEDULE_MONTHS = 1;
 
 export const VISIT_OUTCOMES = [
   'INTERESTED',

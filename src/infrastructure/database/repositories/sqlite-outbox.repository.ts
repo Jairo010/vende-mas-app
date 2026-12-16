@@ -1,12 +1,19 @@
-import { asc, count, eq, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, or, sql } from 'drizzle-orm';
 import { OrderMapper } from '@/application/mappers/order.mapper';
 import type { IOutboxPort } from '@/core/ports/sync.ports';
 import type { OutboxOperation, SyncEntityType, SyncError } from '@/core/types/sync.types';
 import { OutboxRowMapper } from '../mappers/outbox-row.mapper';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
-import { refreshEntitySyncStatus, type DbExecutor } from '../outbox-writer';
-import { orders, outbox, payments, receivableInstallments, receivables } from '../schema';
+import { refreshEntitySyncStatus, setEntitySyncStatus, type DbExecutor } from '../outbox-writer';
+import { orders, outbox, payments, receivableInstallments, receivables, visits } from '../schema';
 import { defaultRepositoryContext, type RepositoryContext } from './repository.context';
+
+/** The visit a queued reschedule created on the phone (API ADR 0059), if it did. */
+function replacementOf(row: typeof outbox.$inferSelect): string | null {
+  if (row.entityType !== 'VISIT' || row.action !== 'RESCHEDULE') return null;
+  const { newVisitId } = row.payload as { newVisitId?: unknown };
+  return typeof newVisitId === 'string' ? newVisitId : null;
+}
 
 export class SqliteOutboxRepository implements IOutboxPort {
   constructor(private readonly ctx: RepositoryContext = defaultRepositoryContext) {}
@@ -66,6 +73,8 @@ export class SqliteOutboxRepository implements IOutboxPort {
 
       tx.delete(outbox).where(eq(outbox.seq, seq)).run();
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
+      const replacement = replacementOf(row);
+      if (replacement) refreshEntitySyncStatus(tx, 'VISIT', replacement);
     });
   }
 
@@ -83,6 +92,9 @@ export class SqliteOutboxRepository implements IOutboxPort {
         .where(eq(outbox.seq, seq))
         .run();
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
+      // The server does not know the new visit either: the seller sees it on the one they open.
+      const replacement = replacementOf(row);
+      if (replacement) setEntitySyncStatus(tx, 'VISIT', replacement, 'REJECTED');
     });
   }
 
@@ -108,6 +120,8 @@ export class SqliteOutboxRepository implements IOutboxPort {
         .where(eq(outbox.seq, seq))
         .run();
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
+      const replacement = replacementOf(row);
+      if (replacement) setEntitySyncStatus(tx, 'VISIT', replacement, 'PENDING');
     });
   }
 
@@ -127,8 +141,34 @@ export class SqliteOutboxRepository implements IOutboxPort {
         for (const payment of queued) SqliteOutboxRepository.revertPayment(tx, payment.id);
         return;
       }
+      const replacement = replacementOf(row);
+      if (replacement) SqliteOutboxRepository.revertReplacement(tx, row.entityId, replacement);
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
     });
+  }
+
+  /**
+   * The server never moved the visit: the one that took its place goes away, with whatever was
+   * queued for it (moved again included), and the old one is pending on its day once more. If the
+   * server changed it meanwhile (the office moved it), what the server says stays.
+   */
+  private static revertReplacement(tx: DbExecutor, visitId: string, newVisitId: string): void {
+    const queued = tx.select().from(outbox).where(eq(outbox.entityId, newVisitId)).all();
+    for (const row of queued) {
+      const next = replacementOf(row);
+      if (next) SqliteOutboxRepository.revertReplacement(tx, newVisitId, next);
+      tx.delete(outbox).where(eq(outbox.seq, row.seq)).run();
+    }
+    tx.delete(visits).where(eq(visits.id, newVisitId)).run();
+    tx.update(visits)
+      .set({
+        status: 'SCHEDULED',
+        replacedById: null,
+        replacedByScheduledAt: null,
+        replacedBySellerName: null,
+      })
+      .where(and(eq(visits.id, visitId), eq(visits.replacedById, newVisitId)))
+      .run();
   }
 
   private static revertPayment(tx: DbExecutor, paymentId: string): void {

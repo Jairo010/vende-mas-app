@@ -23,7 +23,7 @@ import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
 import { AgendaSummary } from '@/presentation/features/agenda/agenda-summary';
 import { DayTaskCard } from '@/presentation/features/agenda/day-task-card';
-import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
+import { splitDayTasks, splitLeft } from '@/presentation/features/agenda/day-tasks';
 import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 import { VisitInProgressBanner } from '@/presentation/features/visits/visit-in-progress-banner';
 import { useNow } from '@/shared/hooks/use-now';
@@ -195,13 +195,13 @@ export default function DayScreen() {
           </Section>
         ) : null}
 
-        {moved.length > 0 ? (
-          <Section title={es.agenda.rescheduledSection} count={moved.length}>
-            {moved.map(({ visit }) => (
+        {splitLeft(moved).map((section) => (
+          <Section key={section.title} title={section.title} count={section.visits.length}>
+            {section.visits.map((visit) => (
               <DayTaskCard key={visit.id} visit={visit} zoneName={zoneOf(visit)} rescheduled />
             ))}
           </Section>
-        ) : null}
+        ))}
       </>
     );
   })();

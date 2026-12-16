@@ -13,6 +13,8 @@ export interface DatePickerModalProps {
   visible: boolean;
   initialDate?: string | null;
   minDate?: string | null;
+  /** Last day that can be picked. */
+  maxDate?: string | null;
   /** Days that can be picked; the others stay visible but disabled (e.g. off the route). */
   isDateEnabled?: (date: string) => boolean;
   title?: string;
@@ -46,6 +48,7 @@ export function DatePickerModal({
   visible,
   initialDate,
   minDate,
+  maxDate,
   isDateEnabled,
   title = 'Seleccionar Fecha',
   onConfirm,
@@ -126,7 +129,9 @@ export function DatePickerModal({
 
   const viewMonthKey = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
   const isDayDisabled = (date: string) =>
-    (minDate ? date < minDate : false) || (isDateEnabled ? !isDateEnabled(date) : false);
+    (minDate ? date < minDate : false) ||
+    (maxDate ? date > maxDate : false) ||
+    (isDateEnabled ? !isDateEnabled(date) : false);
 
   const handleSelectDay = (date: string) => {
     void Haptics.selectionAsync().catch(() => {});

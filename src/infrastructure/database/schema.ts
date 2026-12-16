@@ -88,6 +88,10 @@ export const visits = sqliteTable(
     createdById: text('created_by_id').notNull(),
     customerId: text('customer_id').notNull(),
     parentVisitId: text('parent_visit_id'),
+    /** RESCHEDULED / REASSIGNED: the visit that took its place, its date and its seller. */
+    replacedById: text('replaced_by_id'),
+    replacedByScheduledAt: text('replaced_by_scheduled_at'),
+    replacedBySellerName: text('replaced_by_seller_name'),
     syncStatus: syncStatus(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -100,8 +104,8 @@ export const visits = sqliteTable(
 );
 
 /**
- * Days a visit was moved away from on this device (app ADR 0033): the day keeps showing it as
- * rescheduled. Local only, never synced: where it went is read from the visit itself.
+ * Days a visit was moved away from on this device before API ADR 0059 (app ADR 0033). Nothing is
+ * written here any more: the visit left on the day tells it. Kept to show what was moved before.
  */
 export const visitReschedules = sqliteTable(
   'visit_reschedules',

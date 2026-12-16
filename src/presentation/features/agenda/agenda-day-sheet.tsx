@@ -10,7 +10,7 @@ import { useThemeColors } from '@/theme';
 import { dayTense, type DaySummary } from './day-summary';
 import { DayFigures } from './day-figures';
 import { DayTaskCard } from './day-task-card';
-import { splitDayTasks } from './day-tasks';
+import { splitDayTasks, splitLeft } from './day-tasks';
 import { TASK_TYPE_ORDER, TaskTypeCount } from './task-type-count';
 
 const t = es.agenda.dayCard;
@@ -23,7 +23,7 @@ export interface AgendaDayDetailsProps {
   summary: DaySummary | undefined;
   /** The month's own tasks: only the ones of `date` are listed. */
   visits: readonly VisitEntity[];
-  /** The month's tasks moved to another day: only the ones that left `date` are listed. */
+  /** The month's tasks moved to another day or seller: only the ones that left `date`. */
   rescheduled?: readonly RescheduledVisit[];
   onOpenDay: (date: DateKey) => void;
   onOpenVisit: (visit: VisitEntity) => void;
@@ -103,16 +103,16 @@ export function AgendaDayDetails({
         <Text className="text-xs text-muted-foreground">{s.notOnPhone}</Text>
       ) : null}
 
-      {moved.length > 0 ? (
-        <View className="gap-2">
+      {splitLeft(moved).map((section) => (
+        <View key={section.title} className="gap-2">
           <Text className="text-xs font-semibold uppercase text-muted-foreground">
-            {es.agenda.rescheduledSection} ({moved.length})
+            {section.title} ({section.visits.length})
           </Text>
-          {moved.map(({ visit }) => (
+          {section.visits.map((visit) => (
             <DayTaskCard key={visit.id} visit={visit} rescheduled />
           ))}
         </View>
-      ) : null}
+      ))}
     </View>
   );
 }

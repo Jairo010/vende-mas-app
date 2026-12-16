@@ -310,6 +310,8 @@ export default function VisitScreen() {
     }
   };
 
+  const replacement = visit.replacedBy;
+
   const reschedule = async (scheduledAt: string, hasScheduledTime: boolean) => {
     try {
       await rescheduleVisit({ id: visit.id, scheduledAt, hasScheduledTime });
@@ -425,7 +427,7 @@ export default function VisitScreen() {
             paddingBottom: footer ? 32 : bottomPadding,
           }}
         >
-          {visit.status !== 'CANCELLED' ? (
+          {visit.status !== 'CANCELLED' && !visit.isReplaced() ? (
             <Card className="px-4 py-3">
               <VisitSteps status={visit.status} />
             </Card>
@@ -559,11 +561,42 @@ export default function VisitScreen() {
             />
           ) : null}
 
+          {visit.isReplaced() ? (
+            <AlertBanner
+              variant="info"
+              title={es.visits.statuses[visit.status]}
+              message={
+                visit.status === 'REASSIGNED'
+                  ? es.visits.reschedule.handedBanner(
+                      visit.replacedBy?.sellerName ?? es.visits.reschedule.anotherSeller,
+                    )
+                  : es.visits.reschedule.movedBanner(
+                      visit.replacedBy
+                        ? formatDayLabel(toDateKey(visit.replacedBy.scheduledAt))
+                        : es.visits.reschedule.anotherDay,
+                    )
+              }
+            />
+          ) : null}
+          {/* The new seller's visit is not on this phone. */}
+          {replacement && visit.status === 'RESCHEDULED' ? (
+            <Button
+              testID="visit-open-new"
+              variant="outline"
+              leftIcon={<CalendarClock size={16} color={colors.foreground} />}
+              onPress={() =>
+                router.push({ pathname: '/(app)/visit/[id]', params: { id: replacement.id } })
+              }
+            >
+              {es.visits.reschedule.openNew}
+            </Button>
+          ) : null}
+
           {holdsSeller ? (
             <AlertBanner variant="warning" message={es.visits.followUp.required} />
           ) : null}
 
-          {visit.isClosed() && canManage && !customer?.lost ? (
+          {visit.isClosed() && !visit.isReplaced() && canManage && !customer?.lost ? (
             <Card className="gap-3 p-4">
               <View>
                 <Text className="text-base font-semibold text-foreground">

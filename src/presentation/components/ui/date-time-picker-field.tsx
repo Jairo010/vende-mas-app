@@ -60,6 +60,7 @@ export interface DatePickerFieldProps {
   onChange: (date: string) => void;
   placeholder?: string;
   minDate?: string | null;
+  maxDate?: string | null;
   /** Days that can be picked; the others are disabled in the calendar. */
   isDateEnabled?: (date: string) => boolean;
   error?: string;
@@ -73,6 +74,7 @@ export function DatePickerField({
   onChange,
   placeholder = 'Seleccionar fecha...',
   minDate,
+  maxDate,
   isDateEnabled,
   error,
   testID = 'date-picker-field',
@@ -120,6 +122,7 @@ export function DatePickerField({
         visible={isOpen}
         initialDate={value}
         minDate={minDate}
+        maxDate={maxDate}
         isDateEnabled={isDateEnabled}
         title={label || 'Seleccionar Fecha'}
         onConfirm={onChange}

@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { SqliteVisitRepository } from '@/infrastructure/database/repositories/sqlite-visit.repository';
-import { outbox, pendingPhotos, customers } from '@/infrastructure/database/schema';
+import {
+  outbox,
+  pendingPhotos,
+  customers,
+  visitReschedules,
+} from '@/infrastructure/database/schema';
 import type { AppDatabase } from '@/infrastructure/database/database.types';
 import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
@@ -13,6 +18,7 @@ import {
   VisitNotForTodayError,
   VisitLostReasonRequiredError,
   VisitRescheduleToPastError,
+  VisitRescheduleTooFarError,
 } from '@/core/errors/visit.errors';
 import { createTestContext, createTestDatabase } from '../../helpers/test-database';
 import { insertCustomer, SELLER } from '../../helpers/fixtures';
@@ -86,6 +92,7 @@ describe('SqliteVisitRepository', () => {
     expect(outboxRows()[1]?.payload).toEqual({
       scheduledAt: '2026-10-16T10:00:00-05:00',
       hasScheduledTime: true,
+      newVisitId: rescheduled.id,
     });
   });
 
@@ -208,30 +215,66 @@ describe('SqliteVisitRepository', () => {
     expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE', 'SCHEDULE', 'START']);
   });
 
-  it('remembers on the day it left that the visit was rescheduled (app ADR 0033)', async () => {
+  it('leaves the visit on its day as rescheduled and creates the one that takes its place', async () => {
+    const visit = await repository.schedule(
+      {
+        type: 'ORDER',
+        customerId: 'customer-1',
+        scheduledAt: '2026-10-14T15:00:00.000Z',
+        notes: 'Llevar catálogo',
+      },
+      SELLER,
+    );
+    const october14 = { from: '2026-10-14', to: '2026-10-14' };
+    const tasksOf = (day: string) =>
+      repository.findByRange({ from: `${day}T05:00:00.000Z`, to: `${day}T23:59:59.999Z` });
+
+    // Another time of the same day: the same visit, still a task of that day.
+    const sameDay = await repository.reschedule(visit.id, {
+      scheduledAt: '2026-10-14T20:00:00.000Z',
+    });
+    expect(sameDay.id).toBe(visit.id);
+    expect(await repository.findRescheduledFrom(october14)).toEqual([]);
+
+    const next = await repository.reschedule(visit.id, { scheduledAt: '2026-10-29T15:00:00.000Z' });
+    expect(next.id).not.toBe(visit.id);
+    expect(next).toMatchObject({ status: 'SCHEDULED', notes: 'Llevar catálogo', replacedBy: null });
+
+    const [left, ...others] = await repository.findRescheduledFrom(october14);
+    expect(others).toEqual([]);
+    expect(left?.fromDay).toBe('2026-10-14');
+    expect(left?.visit).toMatchObject({
+      id: visit.id,
+      status: 'RESCHEDULED',
+      scheduledAt: '2026-10-14T20:00:00.000Z',
+      replacedBy: { id: next.id, scheduledAt: '2026-10-29T15:00:00.000Z' },
+    });
+    // It is history, not a task: neither the list, the route nor the figures get it.
+    expect(await tasksOf('2026-10-14')).toEqual([]);
+    expect((await tasksOf('2026-10-29')).map(({ id }) => id)).toEqual([next.id]);
+    await expect(repository.start(visit.id, {})).rejects.toThrow();
+  });
+
+  it('still shows what this phone moved before the old visit stayed on its day', async () => {
+    const visit = await repository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-29T15:00:00.000Z' },
+      SELLER,
+    );
+    db.insert(visitReschedules).values({ visitId: visit.id, fromDay: '2026-10-14' }).run();
+
+    const [left] = await repository.findRescheduledFrom({ from: '2026-10-14', to: '2026-10-14' });
+    expect(left?.visit.scheduledAt).toBe('2026-10-29T15:00:00.000Z');
+  });
+
+  it('refuses a day more than one month ahead (API ADR 0059)', async () => {
     const visit = await repository.schedule(
       { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
       SELLER,
     );
-    const october14 = { from: '2026-10-14', to: '2026-10-14' };
-
-    // Another time of the same day: still a task of that day.
-    await repository.reschedule(visit.id, { scheduledAt: '2026-10-14T20:00:00.000Z' });
-    expect(await repository.findRescheduledFrom(october14)).toEqual([]);
-
-    await repository.reschedule(visit.id, { scheduledAt: '2026-10-29T15:00:00.000Z' });
-    const [moved, ...others] = await repository.findRescheduledFrom(october14);
-    expect(others).toEqual([]);
-    expect(moved?.fromDay).toBe('2026-10-14');
-    expect(moved?.visit.scheduledAt).toBe('2026-10-29T15:00:00.000Z');
-    expect(moved?.visit.customer?.tradeName).toBe('Lubricadora El Pana');
-    expect(await repository.findRescheduledFrom({ from: '2026-10-15', to: '2026-10-31' })).toEqual(
-      [],
-    );
-
-    // Back on its first day: a task again, not a trace.
-    await repository.reschedule(visit.id, { scheduledAt: '2026-10-14T21:00:00.000Z' });
-    expect(await repository.findRescheduledFrom(october14)).toEqual([]);
+    await expect(
+      repository.reschedule(visit.id, { scheduledAt: '2026-11-15T15:00:00.000Z' }),
+    ).rejects.toBeInstanceOf(VisitRescheduleTooFarError);
+    expect(outboxRows()).toHaveLength(1);
   });
 
   it('stops being left for later once rescheduled', async () => {
@@ -308,8 +351,10 @@ describe('SqliteVisitRepository', () => {
       repository.reschedule(visit.id, { scheduledAt: '2026-10-13T15:00:00.000Z' }),
     ).rejects.toBeInstanceOf(VisitRescheduleToPastError);
     // Today (Ecuador) and an earlier day still to come are fine.
-    await repository.reschedule(visit.id, { scheduledAt: '2026-10-17T15:00:00.000Z' });
-    const today = await repository.reschedule(visit.id, {
+    const earlier = await repository.reschedule(visit.id, {
+      scheduledAt: '2026-10-17T15:00:00.000Z',
+    });
+    const today = await repository.reschedule(earlier.id, {
       scheduledAt: '2026-10-14T22:00:00.000Z',
     });
     expect(today.scheduledAt).toBe('2026-10-14T22:00:00.000Z');
@@ -320,8 +365,9 @@ describe('SqliteVisitRepository', () => {
       { type: 'COLLECTION', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00.000Z' },
       SELLER,
     );
-    await repository.reschedule(visit.id, { scheduledAt: '2026-10-16T15:00:00.000Z' });
-    await repository.reschedule(visit.id, { scheduledAt: '2026-10-17T15:00:00.000Z' });
+    // Another time of the same day, twice: the same visit.
+    await repository.reschedule(visit.id, { scheduledAt: '2026-10-14T16:00:00.000Z' });
+    await repository.reschedule(visit.id, { scheduledAt: '2026-10-14T17:00:00.000Z' });
     const cancelled = await repository.cancel(visit.id, {
       failureReason: 'NO_TIME_ON_ROUTE',
       reason: 'No alcancé a llegar',

@@ -1,8 +1,9 @@
 import { isPostponedOn } from '@/application/route/route-plan';
-import type { VisitEntity } from '@/core/entities/visit.entity';
+import type { RescheduledVisit, VisitEntity } from '@/core/entities/visit.entity';
 import type { VisitType } from '@/core/types/visit.types';
 import type { DateKey } from '@/shared/utils/date';
 import { TASK_TYPE_ORDER } from './task-type-count';
+import { es } from '@/shared/i18n/es';
 
 export interface DayTaskSection {
   type: VisitType;
@@ -44,4 +45,21 @@ export function splitDayTasks(visits: readonly VisitEntity[], date: DateKey): Da
       .filter((visit) => visit.isClosed())
       .sort((a, b) => (b.end?.at ?? b.updatedAt).localeCompare(a.end?.at ?? a.updatedAt)),
   };
+}
+
+/** What left the day, in the sections that show it: moved to another day, or to another seller. */
+export function splitLeft(
+  left: readonly RescheduledVisit[],
+): { title: string; visits: VisitEntity[] }[] {
+  const visits = left.map(({ visit }) => visit);
+  return [
+    {
+      title: es.agenda.rescheduledSection,
+      visits: visits.filter((visit) => visit.status !== 'REASSIGNED'),
+    },
+    {
+      title: es.agenda.reassignedSection,
+      visits: visits.filter((visit) => visit.status === 'REASSIGNED'),
+    },
+  ].filter((section) => section.visits.length > 0);
 }

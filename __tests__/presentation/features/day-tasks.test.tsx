@@ -118,4 +118,21 @@ describe('A task moved to another day (app ADR 0033)', () => {
     expect(screen.getByText(/^Reprogramada · .*24/)).toBeTruthy();
     expect(screen.getByTestId('day-rescheduled-moved')).toBeDisabled();
   });
+
+  it('says which day or seller took it, from the visit left behind (API ADR 0059)', async () => {
+    const replacedBy = {
+      id: 'new',
+      scheduledAt: '2026-12-24T05:00:00.000Z',
+      sellerName: 'Pedro Ruiz',
+    };
+    await render(
+      <>
+        <DayTaskCard visit={visit({ id: 'a', status: 'RESCHEDULED', replacedBy })} rescheduled />
+        <DayTaskCard visit={visit({ id: 'b', status: 'REASSIGNED', replacedBy })} rescheduled />
+      </>,
+    );
+
+    expect(screen.getByText(/^Reprogramada · .*24/)).toBeTruthy();
+    expect(screen.getByText('Reasignada · Pedro Ruiz')).toBeTruthy();
+  });
 });

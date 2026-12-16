@@ -1,9 +1,10 @@
 import type { VisitEntity } from '@/core/entities/visit.entity';
-import type {
-  VisitResult,
-  VisitResultItem,
-  VisitStatus,
-  VisitType,
+import {
+  isReplacedStatus,
+  type VisitResult,
+  type VisitResultItem,
+  type VisitStatus,
+  type VisitType,
 } from '@/core/types/visit.types';
 import { toDateKey, type DateKey } from '@/shared/utils/date';
 
@@ -96,7 +97,9 @@ export function summarizeDays(
   for (const [day, items] of groupByDay(visits)) {
     summaries.set(day, summarizeItems(items.map(fromVisit)));
   }
-  for (const [day, items] of groupByDay(results ?? [])) {
+  // The ones another visit took the place of are not counted on any side (API ADR 0059).
+  const counted = (results ?? []).filter((item) => !isReplacedStatus(item.status));
+  for (const [day, items] of groupByDay(counted)) {
     if (day < today) summaries.set(day, summarizeItems(items));
   }
   return summaries;

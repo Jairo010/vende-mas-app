@@ -14,8 +14,19 @@ export interface DayTaskCardProps {
   zoneName?: string | null;
   /** Left out for a done task: it is struck through and does not open. */
   onPress?: (visit: VisitEntity) => void;
-  /** In the day it was moved away from: struck through, with the day it went to. */
+  /** In the day it left: struck through, with the day or the seller it went to. */
   rescheduled?: boolean;
+}
+
+function whereItWent(visit: VisitEntity): string {
+  const { movedTo, handedTo } = es.visits.reschedule;
+  if (visit.status === 'REASSIGNED') {
+    const seller = visit.replacedBy?.sellerName;
+    return seller ? handedTo(seller) : es.visits.statuses.REASSIGNED;
+  }
+  // Moved before API ADR 0059, the visit itself has the new date.
+  const at = visit.replacedBy?.scheduledAt ?? (visit.isReplaced() ? null : visit.scheduledAt);
+  return at ? movedTo(formatDayLabel(toDateKey(at))) : es.visits.statuses.RESCHEDULED;
 }
 
 /**
@@ -66,11 +77,7 @@ export function DayTaskCard({ visit, zoneName, onPress, rescheduled = false }: D
         <View className="mt-2 flex-row flex-wrap items-center gap-2">
           <Badge size="sm" variant={type.badgeVariant} label={type.label} />
           {rescheduled ? (
-            <Badge
-              size="sm"
-              variant="info"
-              label={es.visits.reschedule.movedTo(formatDayLabel(toDateKey(visit.scheduledAt)))}
-            />
+            <Badge size="sm" variant="info" label={whereItWent(visit)} />
           ) : closed || visit.status === 'IN_PROGRESS' ? (
             <Badge
               size="sm"

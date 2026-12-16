@@ -116,6 +116,60 @@ describe('SqliteOutboxRepository', () => {
   });
 });
 
+describe('a queued reschedule (API ADR 0059)', () => {
+  const setup = async () => {
+    const db = await createTestDatabase();
+    const ctx = createTestContext(db);
+    const visitRepository = new SqliteVisitRepository(ctx);
+    const outboxRepository = new SqliteOutboxRepository(ctx);
+    insertCustomer(db);
+    const visit = await visitRepository.schedule(
+      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T15:00:00Z' },
+      SELLER,
+    );
+    const [schedule] = await outboxRepository.listPending(10);
+    await outboxRepository.markAccepted(schedule.seq);
+    const next = await visitRepository.reschedule(visit.id, {
+      scheduledAt: '2026-10-16T15:00:00Z',
+    });
+    const [operation] = await outboxRepository.listPending(10);
+    return { visitRepository, outboxRepository, visit, next, operation };
+  };
+
+  it('marks both visits as sent once accepted, or refused', async () => {
+    const { visitRepository, outboxRepository, visit, next, operation } = await setup();
+    const statuses = async () =>
+      Promise.all(
+        [visit.id, next.id].map(async (id) => (await visitRepository.findById(id))?.syncStatus),
+      );
+    expect(await statuses()).toEqual(['PENDING', 'PENDING']);
+
+    await outboxRepository.markRejected(operation.seq, { code: 'X', message: 'No' });
+    expect(await statuses()).toEqual(['REJECTED', 'REJECTED']);
+    await outboxRepository.requeue(operation.seq);
+    expect(await statuses()).toEqual(['PENDING', 'PENDING']);
+    await outboxRepository.markAccepted(operation.seq);
+    expect(await statuses()).toEqual(['SYNCED', 'SYNCED']);
+  });
+
+  it('puts the visit back on its day when discarded, with everything that came after', async () => {
+    const { visitRepository, outboxRepository, visit, next, operation } = await setup();
+    const last = await visitRepository.reschedule(next.id, { scheduledAt: '2026-10-20T15:00:00Z' });
+    await outboxRepository.markRejected(operation.seq, { code: 'X', message: 'No' });
+
+    await outboxRepository.discard(operation.seq);
+
+    expect(await visitRepository.findById(visit.id)).toMatchObject({
+      status: 'SCHEDULED',
+      replacedBy: null,
+      syncStatus: 'SYNCED',
+    });
+    expect(await visitRepository.findById(next.id)).toBeNull();
+    expect(await visitRepository.findById(last.id)).toBeNull();
+    expect(await outboxRepository.countPending()).toBe(0);
+  });
+});
+
 describe('SqlitePendingPhotoRepository', () => {
   it('lists photos until they are uploaded and returns their server URL', async () => {
     const db = await createTestDatabase();

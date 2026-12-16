@@ -28,8 +28,11 @@ export interface IVisitRepositoryPort {
   findRescheduledFrom(range: { from: string; to: string }): Promise<RescheduledVisit[]>;
   /** History of a customer, most recent first. */
   findByCustomer(customerId: string, limit?: number): Promise<VisitEntity[]>;
+  /** The customer's visits under way, or pending from today on, nearest first (API ADR 0060). */
+  findActiveByCustomer(customerId: string): Promise<VisitEntity[]>;
   /** The visit the seller is currently in (check-in done, no check-out yet). */
   findInProgress(sellerId: string): Promise<VisitEntity | null>;
+  /** Takes the place of the customer's active visits, as `planActiveVisits` decides. */
   schedule(input: ScheduleVisitInput, actor: ActorContext): Promise<VisitEntity>;
   start(id: string, input: StartVisitInput): Promise<VisitEntity>;
   complete(id: string, input: CompleteVisitInput): Promise<VisitEntity>;

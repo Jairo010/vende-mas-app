@@ -9,6 +9,7 @@ export const visitsKeys = {
   details: () => [...visitsKeys.all, 'detail'] as const,
   detail: (id: string) => [...visitsKeys.details(), id] as const,
   byCustomer: (customerId: string) => [...visitsKeys.all, 'by-customer', customerId] as const,
+  active: (customerId: string) => [...visitsKeys.all, 'active', customerId] as const,
   inProgress: (sellerId: string) => [...visitsKeys.all, 'in-progress', sellerId] as const,
   routeDays: () => [...visitsKeys.all, 'route-days'] as const,
 };

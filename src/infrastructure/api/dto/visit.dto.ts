@@ -57,6 +57,9 @@ export interface VisitResponseDto {
   parentVisitId: string | null;
   /** Missing on servers that predate API ADR 0059. */
   replacedBy?: { id: string; scheduledAt: string; sellerName: string } | null;
+  /** Local day the weekly route, or the sale's payments, planned it for (API ADR 0060). */
+  routeDate?: string | null;
+  collection?: { date: string } | null;
   customer: VisitCustomerSummaryDto | null;
   seller: VisitSellerSummaryDto | null;
   createdAt: string;

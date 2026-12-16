@@ -143,6 +143,9 @@ export class SqliteOutboxRepository implements IOutboxPort {
       }
       const replacement = replacementOf(row);
       if (replacement) SqliteOutboxRepository.revertReplacement(tx, row.entityId, replacement);
+      if (row.entityType === 'VISIT' && row.action === 'SCHEDULE') {
+        SqliteOutboxRepository.restoreReplaced(tx, row.entityId);
+      }
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
     });
   }
@@ -160,14 +163,25 @@ export class SqliteOutboxRepository implements IOutboxPort {
       tx.delete(outbox).where(eq(outbox.seq, row.seq)).run();
     }
     tx.delete(visits).where(eq(visits.id, newVisitId)).run();
+    SqliteOutboxRepository.restoreReplaced(tx, newVisitId, visitId);
+  }
+
+  /** The visits this one took the place of, or only one of them, are pending once more. */
+  private static restoreReplaced(tx: DbExecutor, newVisitId: string, visitId?: string): void {
     tx.update(visits)
       .set({
         status: 'SCHEDULED',
+        cancellationReason: null,
         replacedById: null,
         replacedByScheduledAt: null,
         replacedBySellerName: null,
       })
-      .where(and(eq(visits.id, visitId), eq(visits.replacedById, newVisitId)))
+      .where(
+        and(
+          eq(visits.replacedById, newVisitId),
+          visitId === undefined ? undefined : eq(visits.id, visitId),
+        ),
+      )
       .run();
   }
 

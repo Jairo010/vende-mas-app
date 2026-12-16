@@ -82,6 +82,7 @@ export class VisitRowMapper {
               sellerName: row.replacedBySellerName,
             }
           : null,
+      plannedDay: row.plannedDay,
       customer: toCustomerSummary(customer),
       syncStatus: row.syncStatus as LocalSyncStatus,
       createdAt: row.createdAt,
@@ -122,6 +123,7 @@ export class VisitRowMapper {
       replacedById: entity.replacedBy?.id ?? null,
       replacedByScheduledAt: entity.replacedBy?.scheduledAt ?? null,
       replacedBySellerName: entity.replacedBy?.sellerName ?? null,
+      plannedDay: entity.plannedDay,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };

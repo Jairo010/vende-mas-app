@@ -511,6 +511,21 @@ export const es = {
     nextWeek: 'Siguiente semana',
     pickDate: 'Elegir fecha',
     quickDate: (label: string, day: string) => `${label} · ${day}`,
+    /** The customer already has an active visit (API ADR 0060). */
+    active: {
+      title: 'Este cliente ya tiene una tarea',
+      replaceDescription:
+        'Si continúas, la nueva visita la reemplaza y la anterior queda como reprogramada.',
+      keepDescription: 'Si continúas, el cliente quedará con las dos.',
+      replaced: 'Se reemplaza',
+      kept: 'Se mantiene',
+      inProgress: 'en curso',
+      line: (type: string, when: string, seller: string | null) =>
+        [type, when, seller].filter(Boolean).join(' · '),
+      confirmReplace: 'Reemplazar y agendar',
+      confirmKeep: 'Agendar de todas formas',
+      cancel: 'No agendar',
+    },
   },
   customers: {
     title: 'Clientes',

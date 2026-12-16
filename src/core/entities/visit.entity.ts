@@ -78,6 +78,8 @@ export interface VisitProps {
   parentVisitId: string | null;
   /** RESCHEDULED / REASSIGNED: the visit that took its place. */
   replacedBy?: VisitReplacement | null;
+  /** Local day the system planned it for; null when a person scheduled it. */
+  plannedDay?: string | null;
   customer: VisitCustomerSummary | null;
   syncStatus: LocalSyncStatus;
   createdAt: string;
@@ -137,6 +139,7 @@ export class VisitEntity {
   public readonly customerId: string;
   public readonly parentVisitId: string | null;
   public readonly replacedBy: VisitReplacement | null;
+  public readonly plannedDay: string | null;
   public readonly customer: VisitCustomerSummary | null;
   public readonly syncStatus: LocalSyncStatus;
   public readonly createdAt: string;
@@ -166,6 +169,7 @@ export class VisitEntity {
     this.customerId = props.customerId;
     this.parentVisitId = props.parentVisitId;
     this.replacedBy = props.replacedBy ?? null;
+    this.plannedDay = props.plannedDay ?? null;
     this.customer = props.customer;
     this.syncStatus = props.syncStatus;
     this.createdAt = props.createdAt;
@@ -189,6 +193,13 @@ export class VisitEntity {
   }
 
   /** Still pending on a day already gone: it must be rescheduled to be done (API ADR 0048). */
+  /** Planned by the system for that day, and nobody moved it, gave it a time or postponed it. */
+  public isGenerated(dayOf: (instant: string) => string): boolean {
+    return (
+      this.plannedDay === dayOf(this.scheduledAt) && !this.hasScheduledTime && !this.postponedAt
+    );
+  }
+
   public isOverdueOn(today: string, dayOf: (instant: string) => string): boolean {
     return this.status === 'SCHEDULED' && dayOf(this.scheduledAt) < today;
   }

@@ -170,6 +170,30 @@ describe('a queued reschedule (API ADR 0059)', () => {
   });
 });
 
+describe('a queued visit that replaces another (API ADR 0060)', () => {
+  it('leaves the replaced one pending again when discarded', async () => {
+    const db = await createTestDatabase();
+    const ctx = createTestContext(db);
+    const visitRepository = new SqliteVisitRepository(ctx);
+    const outboxRepository = new SqliteOutboxRepository(ctx);
+    insertCustomer(db);
+    const schedule = (scheduledAt: string) =>
+      visitRepository.schedule({ type: 'ORDER', customerId: 'customer-1', scheduledAt }, SELLER);
+    const first = await schedule('2099-10-16T15:00:00Z');
+    await schedule('2099-10-20T15:00:00Z');
+    expect((await visitRepository.findById(first.id))?.status).toBe('RESCHEDULED');
+    const [, second] = await outboxRepository.listPending(10);
+    await outboxRepository.markRejected(second.seq, { code: 'X', message: 'No' });
+
+    await outboxRepository.discard(second.seq);
+
+    expect(await visitRepository.findById(first.id)).toMatchObject({
+      status: 'SCHEDULED',
+      replacedBy: null,
+    });
+  });
+});
+
 describe('SqlitePendingPhotoRepository', () => {
   it('lists photos until they are uploaded and returns their server URL', async () => {
     const db = await createTestDatabase();

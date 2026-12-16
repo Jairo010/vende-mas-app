@@ -18,6 +18,9 @@ export const REPLACED_VISIT_STATUSES: readonly VisitStatus[] = ['RESCHEDULED', '
 export const isReplacedStatus = (status: VisitStatus): boolean =>
   REPLACED_VISIT_STATUSES.includes(status);
 
+/** Reason the API writes on a generated visit another one takes the place of (API ADR 0060). */
+export const MERGED_ON_SCHEDULE_NOTE = 'Unida a una visita agendada';
+
 /** Furthest a visit is moved from today (API ADR 0059). */
 export const MAX_RESCHEDULE_MONTHS = 1;
 

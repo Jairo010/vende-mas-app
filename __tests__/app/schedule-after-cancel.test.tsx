@@ -2,6 +2,7 @@ import { Text } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import type { VisitEntity } from '@/core/entities/visit.entity';
 import NewVisitScreen from '../../app/(app)/visit/new';
 import { resetNavigationLock } from '@/shared/hooks/use-app-router';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
@@ -37,6 +38,15 @@ jest.mock('@/application/hooks/team/use-team-sellers', () => ({
 }));
 jest.mock('@/application/hooks/route/use-route-days', () => ({
   useRouteDays: () => ({ routeDays: [] }),
+}));
+let mockActive: VisitEntity[] = [];
+jest.mock('@/application/hooks/visits/use-active-visits', () => ({
+  useActiveVisits: () => ({ activeVisits: mockActive }),
+}));
+jest.mock('@/application/hooks/visits/use-visit', () => ({ useVisit: () => ({ visit: null }) }));
+jest.mock('@/presentation/components/ui/bottom-sheet', () => ({
+  BottomSheet: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
+    open ? children : null,
 }));
 jest.mock('@/application/hooks/visits/use-schedule-visit', () => ({
   useScheduleVisit: () => ({ scheduleVisit: mockSchedule, isPending: false }),
@@ -87,6 +97,7 @@ describe('scheduling a visit', () => {
   beforeEach(() => {
     resetNavigationLock();
     mockSchedule.mockClear();
+    mockActive = [];
     useVisitDraftStore.setState({ pendingFollowUpId: null });
   });
 
@@ -101,5 +112,30 @@ describe('scheduling a visit', () => {
 
     await waitFor(() => expect(mockSchedule).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(pathname()).toBe('/day/2026-12-15'));
+  });
+
+  it('tells first that the customer has an active visit (app ADR 0037)', async () => {
+    mockActive = [
+      {
+        id: 'active',
+        type: 'ORDER',
+        status: 'SCHEDULED',
+        scheduledAt: '2026-12-21T05:00:00.000Z',
+        sellerName: 'Juan',
+        isGenerated: () => true,
+      } as unknown as VisitEntity,
+    ];
+    const pathname = await openTasks();
+    await act(async () =>
+      router.push('/visit/new?customerId=customer-1&type=OPPORTUNITY&parentVisitId=none'),
+    );
+
+    await fireEvent.press(screen.getByTestId('new-visit-next'));
+    expect(mockSchedule).not.toHaveBeenCalled();
+    expect(screen.getByText(/Venta · .*21 de diciembre · Juan/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('active-visit-confirm'));
+    await waitFor(() => expect(mockSchedule).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pathname()).not.toBe('/visit/new'));
   });
 });

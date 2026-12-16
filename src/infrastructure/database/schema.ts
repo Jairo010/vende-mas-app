@@ -92,6 +92,8 @@ export const visits = sqliteTable(
     replacedById: text('replaced_by_id'),
     replacedByScheduledAt: text('replaced_by_scheduled_at'),
     replacedBySellerName: text('replaced_by_seller_name'),
+    /** Local day (YYYY-MM-DD) the system planned it for; null when a person scheduled it. */
+    plannedDay: text('planned_day'),
     syncStatus: syncStatus(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

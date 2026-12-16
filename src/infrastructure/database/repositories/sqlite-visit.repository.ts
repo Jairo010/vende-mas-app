@@ -29,6 +29,7 @@ import {
   isValidLoss,
   losesCustomer,
   MAX_RESCHEDULE_MONTHS,
+  MERGED_ON_SCHEDULE_NOTE,
   MIN_LOST_DETAIL_LENGTH,
   REPLACED_VISIT_STATUSES,
   VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER,
@@ -41,6 +42,7 @@ import {
   type StartVisitInput,
   type VisitFilter,
 } from '@/core/types/visit.types';
+import { planActiveVisits } from '@/core/value-objects/active-visits';
 import { distanceInMeters } from '@/core/value-objects/geo-distance';
 import type {
   CancelVisitRequestDto,
@@ -153,6 +155,10 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
       .map((row) => VisitRowMapper.toDomain(row.visits, row.customers));
   }
 
+  public async findActiveByCustomer(customerId: string): Promise<VisitEntity[]> {
+    return this.loadActive(this.ctx.db(), customerId);
+  }
+
   public async findInProgress(sellerId: string): Promise<VisitEntity | null> {
     const row = this.ctx
       .db()
@@ -184,13 +190,19 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
           'Solo los clientes activos reciben visitas de venta o cobro',
         );
       }
+      const parent = input.parentVisitId ? this.load(tx, input.parentVisitId) : null;
       if (input.parentVisitId) {
         // A follow-up belongs to the same customer as its origin (API rule).
-        const parent = this.load(tx, input.parentVisitId);
         if (!parent || parent.customerId !== input.customerId) {
           throw new VisitParentNotFoundError();
         }
       }
+      const { replaced, isGenerated } = planActiveVisits({
+        type: input.type,
+        active: this.loadActive(tx, input.customerId),
+        parent,
+        dayOf: toDateKey,
+      });
 
       tx.insert(visits)
         .values({
@@ -210,6 +222,19 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
           updatedAt: nowIso,
         })
         .run();
+
+      // The server does the same when this one arrives (API ADR 0060): nothing else is queued, and
+      // what it says on the next pull stays.
+      for (const visit of replaced) {
+        const closed =
+          parent && isGenerated(visit)
+            ? { status: 'CANCELLED', cancellationReason: MERGED_ON_SCHEDULE_NOTE }
+            : { status: 'RESCHEDULED', replacedByScheduledAt: scheduledAt };
+        tx.update(visits)
+          .set({ ...closed, replacedById: id, updatedAt: nowIso })
+          .where(eq(visits.id, visit.id))
+          .run();
+      }
 
       const payload: ScheduleVisitRequestDto = {
         id,
@@ -586,6 +611,26 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
       },
       now.toISOString(),
     );
+  }
+
+  private loadActive(db: DbExecutor, customerId: string): VisitEntity[] {
+    const { from } = dayRange(todayKey(this.ctx.now()));
+    return db
+      .select()
+      .from(visits)
+      .leftJoin(customers, eq(customers.id, visits.customerId))
+      .where(
+        and(
+          eq(visits.customerId, customerId),
+          or(
+            eq(visits.status, 'IN_PROGRESS'),
+            and(eq(visits.status, 'SCHEDULED'), gte(visits.scheduledAt, from)),
+          ),
+        ),
+      )
+      .orderBy(asc(visits.scheduledAt))
+      .all()
+      .map((row) => VisitRowMapper.toDomain(row.visits, row.customers));
   }
 
   private load(db: DbExecutor, id: string): VisitEntity | null {

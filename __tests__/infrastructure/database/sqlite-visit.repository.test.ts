@@ -5,6 +5,7 @@ import {
   pendingPhotos,
   customers,
   visitReschedules,
+  visits,
 } from '@/infrastructure/database/schema';
 import type { AppDatabase } from '@/infrastructure/database/database.types';
 import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
@@ -93,6 +94,73 @@ describe('SqliteVisitRepository', () => {
       scheduledAt: '2026-10-16T10:00:00-05:00',
       hasScheduledTime: true,
       newVisitId: rescheduled.id,
+    });
+  });
+
+  describe('one active task per customer (API ADR 0060)', () => {
+    const schedule = (type: 'ORDER' | 'COLLECTION', day: string, parentVisitId?: string) =>
+      repository.schedule(
+        {
+          type,
+          customerId: 'customer-1',
+          scheduledAt: `${day}T05:00:00.000Z`,
+          hasScheduledTime: false,
+          parentVisitId,
+        },
+        SELLER,
+      );
+    const statusOf = async (id: string) => (await repository.findById(id))?.status;
+    const set = (id: string, values: Partial<typeof visits.$inferInsert>) =>
+      db.update(visits).set(values).where(eq(visits.id, id)).run();
+
+    it('replaces the sales visit with another one, and queues only the new one', async () => {
+      const first = await schedule('ORDER', '2026-10-16');
+      const collection = await schedule('COLLECTION', '2026-10-20');
+      set(first.id, { status: 'SCHEDULED', replacedById: null, replacedByScheduledAt: null });
+
+      const second = await schedule('ORDER', '2026-10-17');
+
+      expect(await repository.findById(first.id)).toMatchObject({
+        status: 'RESCHEDULED',
+        replacedBy: { id: second.id },
+      });
+      expect(await statusOf(collection.id)).toBe('SCHEDULED');
+      expect(outboxRows().map((row) => row.action)).toEqual(['SCHEDULE', 'SCHEDULE', 'SCHEDULE']);
+      const active = await repository.findActiveByCustomer('customer-1');
+      expect(active.map(({ id }) => id)).toEqual([second.id, collection.id]);
+    });
+
+    it('leaves an overdue visit as it is', async () => {
+      const overdue = await schedule('ORDER', '2026-10-13');
+
+      await schedule('ORDER', '2026-10-17');
+
+      expect(await statusOf(overdue.id)).toBe('SCHEDULED');
+    });
+
+    it('takes a generated one away with the next visit, without history', async () => {
+      const done = await schedule('ORDER', '2026-10-13');
+      set(done.id, { status: 'COMPLETED' });
+      const generated = await schedule('ORDER', '2026-10-19');
+      set(generated.id, { plannedDay: '2026-10-19' });
+
+      await schedule('ORDER', '2026-10-21', done.id);
+
+      expect(await repository.findById(generated.id)).toMatchObject({
+        status: 'CANCELLED',
+        replacedBy: null,
+      });
+    });
+
+    it('does not take the next installment when a cancelled collection goes on', async () => {
+      const next = await schedule('COLLECTION', '2026-10-21');
+      const cancelled = await schedule('COLLECTION', '2026-10-13');
+      set(next.id, { status: 'SCHEDULED', replacedById: null });
+      set(cancelled.id, { status: 'CANCELLED' });
+
+      await schedule('COLLECTION', '2026-10-16', cancelled.id);
+
+      expect(await statusOf(next.id)).toBe('SCHEDULED');
     });
   });
 
@@ -476,6 +544,10 @@ describe('SqliteVisitRepository', () => {
     const visit = await schedule('ORDER', '2026-10-15');
     const sale = await schedule('ORDER', '2026-10-22');
     const collection = await schedule('COLLECTION', '2026-10-22');
+    // All of them pending, as the server may still send them (API ADR 0060).
+    db.update(visits)
+      .set({ status: 'SCHEDULED', replacedById: null, replacedByScheduledAt: null })
+      .run();
 
     await expect(
       repository.removeCustomer(visit.id, { reason: 'BUSINESS_CLOSED', detail: ' no ' }),
@@ -528,16 +600,18 @@ describe('SqliteVisitRepository', () => {
   });
 
   it('finds visits by range ordered by time and the one in progress', async () => {
+    insertCustomer(db, { id: 'customer-2' });
+    insertCustomer(db, { id: 'customer-3' });
     const late = await repository.schedule(
       { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T20:00:00.000Z' },
       SELLER,
     );
     const early = await repository.schedule(
-      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-14T13:00:00.000Z' },
+      { type: 'ORDER', customerId: 'customer-2', scheduledAt: '2026-10-14T13:00:00.000Z' },
       SELLER,
     );
     await repository.schedule(
-      { type: 'ORDER', customerId: 'customer-1', scheduledAt: '2026-10-16T13:00:00.000Z' },
+      { type: 'ORDER', customerId: 'customer-3', scheduledAt: '2026-10-16T13:00:00.000Z' },
       SELLER,
     );
 

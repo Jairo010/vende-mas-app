@@ -63,6 +63,7 @@ export class VisitMapper {
             sellerName: dto.replacedBy.sellerName,
           }
         : null,
+      plannedDay: dto.routeDate ?? dto.collection?.date ?? null,
       customer: dto.customer
         ? {
             id: dto.customer.id,

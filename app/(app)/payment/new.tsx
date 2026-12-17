@@ -3,6 +3,7 @@ import { BackHandler, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
+import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { useReceivables } from '@/application/hooks/collections/use-receivables';
 import { useRegisterPayment } from '@/application/hooks/collections/use-register-payment';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
@@ -25,6 +26,7 @@ import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { CardsSkeleton } from '@/presentation/components/ui/skeletons';
+import { BillingDifferenceNotice } from '@/presentation/features/collections/billing-difference-notice';
 import { PaymentForm } from '@/presentation/features/collections/payment-form';
 import { es } from '@/shared/i18n/es';
 import { zonedInstant } from '@/shared/utils/date';
@@ -61,6 +63,7 @@ export default function NewPaymentScreen() {
     [params.customerId, params.visitId],
   );
   const { receivables, isLoading } = useReceivables(filter, Boolean(params.customerId));
+  const { balance } = useCustomerBalance(params.customerId);
   const { registerPayment, isPending } = useRegisterPayment();
   const photo = useStorePhotoCapture();
   const allowedTo = usePermissionGate();
@@ -181,6 +184,9 @@ export default function NewPaymentScreen() {
       ) : (
         <View className="flex-1">
           <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: bottomPadding }}>
+            <View className="mb-4">
+              <BillingDifferenceNotice difference={balance.billingDifference} />
+            </View>
             <PaymentForm
               receivables={receivables}
               overdueOf={overdueOf}

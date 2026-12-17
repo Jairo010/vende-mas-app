@@ -85,10 +85,33 @@ export interface PaymentFilter {
   to?: string;
 }
 
+/** What the accounting system said about a document in its last reading (API ADR 0068). */
+export interface BillingReading {
+  balance: number;
+  /** Collected here and not recorded there yet. */
+  toRecord: number;
+}
+
+/** A document whose balance there nothing explains. */
+export interface DocumentMismatch {
+  receivableId: string;
+  documentNumber: string;
+  /** Positive when it owes more there. */
+  amount: number;
+}
+
+/** Why a customer's debt is not the one of the accounting system. */
+export interface BillingDifference {
+  toRecord: number;
+  mismatches: DocumentMismatch[];
+}
+
 export interface CustomerBalance {
   balance: number;
   overdue: number;
   openReceivables: number;
+  /** Null when both agree, or the accounting system does not know the documents yet. */
+  billingDifference: BillingDifference | null;
 }
 
 /** Credit rules sent by the server in every pull (applied offline too). */

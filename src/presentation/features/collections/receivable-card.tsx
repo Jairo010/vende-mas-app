@@ -38,6 +38,13 @@ export function ReceivableCard({ receivable, overdue }: ReceivableCardProps) {
           <Text className="text-lg font-bold text-foreground">
             {formatCurrency(receivable.balance)}
           </Text>
+          {receivable.billing && receivable.billing.balance !== receivable.balance ? (
+            <Text className="text-xs text-warning">
+              {es.collections.billingDifference.inBilling(
+                formatCurrency(receivable.billing.balance),
+              )}
+            </Text>
+          ) : null}
           {overdue > 0 ? (
             <Badge
               size="sm"

@@ -8,6 +8,7 @@ import { Card } from '@/presentation/components/ui/card';
 import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { CardsSkeleton } from '@/presentation/components/ui/skeletons';
 import { es } from '@/shared/i18n/es';
+import { BillingDifferenceNotice } from './billing-difference-notice';
 import { CustomerBalanceCard } from './customer-balance-card';
 import { OpenReceivables } from './open-receivables';
 import { PaymentListItem } from './payment-list-item';
@@ -38,8 +39,9 @@ export function CollectionPanel({
       {isLoading ? (
         <CardsSkeleton cards={[1]} />
       ) : (
-        <FadeInView>
+        <FadeInView className="gap-3">
           <CustomerBalanceCard balance={balance} onCollect={canCollect ? onCollect : undefined} />
+          <BillingDifferenceNotice difference={balance.billingDifference} />
         </FadeInView>
       )}
 

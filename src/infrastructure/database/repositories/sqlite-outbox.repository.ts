@@ -221,6 +221,9 @@ export class SqliteOutboxRepository implements IOutboxPort {
             Math.max(0, toCents(receivable.paidAmount) - toCents(payment.amount)),
           ),
           status: receivable.status === 'PAID' ? 'OPEN' : receivable.status,
+          billingToRecord: fromCents(
+            Math.max(0, toCents(receivable.billingToRecord) - toCents(payment.amount)),
+          ),
         })
         .where(eq(receivables.id, receivable.id))
         .run();

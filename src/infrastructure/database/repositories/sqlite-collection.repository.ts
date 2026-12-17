@@ -20,6 +20,7 @@ import {
   type ReceivableFilter,
   type RegisterPaymentInput,
 } from '@/core/types/collection.types';
+import { billingDifferenceOf } from '@/core/value-objects/billing-difference';
 import {
   splitCollection,
   totalDebt,
@@ -153,7 +154,8 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
     asOf: Date = this.ctx.now(),
   ): Promise<CustomerBalance> {
     const settings = readCollectionsSettings(this.ctx.db());
-    const open = await this.findReceivables({ customerId, onlyOpen: true });
+    const all = await this.findReceivables({ customerId });
+    const open = all.filter((receivable) => receivable.isOpen());
     const balanceCents = open.reduce((sum, receivable) => sum + toCents(receivable.balance), 0);
     const overdueCents = open.reduce(
       (sum, receivable) => sum + toCents(receivable.overdueAmount(asOf, settings.overdueGraceDays)),
@@ -163,6 +165,8 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
       balance: fromCents(balanceCents),
       overdue: fromCents(overdueCents),
       openReceivables: open.length,
+      // The documents paid here count too: the accounting system may still list them.
+      billingDifference: billingDifferenceOf(all),
     };
   }
 
@@ -240,7 +244,15 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
         const paidAmount = fromCents(toCents(receivable.paidAmount) + amountCents);
         const settled = amountCents === toCents(receivable.balance);
         tx.update(receivables)
-          .set({ paidAmount, status: settled ? 'PAID' : receivable.status, updatedAt: nowIso })
+          .set({
+            paidAmount,
+            status: settled ? 'PAID' : receivable.status,
+            // The accounting system does not have it yet (API ADR 0068).
+            ...(receivable.billing && {
+              billingToRecord: fromCents(toCents(receivable.billing.toRecord) + amountCents),
+            }),
+            updatedAt: nowIso,
+          })
           .where(eq(receivables.id, receivable.id))
           .run();
 

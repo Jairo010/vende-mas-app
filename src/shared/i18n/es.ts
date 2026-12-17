@@ -843,6 +843,20 @@ export const es = {
     noDebt: 'Sin saldo pendiente',
     otherCollector:
       'Esta deuda la cobra el vendedor que atiende al cliente. Tú solo puedes cobrarla durante una visita tuya.',
+    /** The accounting system has another balance (API ADR 0068). */
+    billingDifference: {
+      title: (total: number, money: (amount: number) => string) => {
+        if (Math.abs(total) < 0.005) return 'Hay facturas que no cuadran con el contable';
+        return `No cuadra con el contable: allá debe ${money(Math.abs(total))} ${total > 0 ? 'más' : 'menos'}`;
+      },
+      toRecord: (amount: string) =>
+        `${amount} ya se cobraron y aún no se registran en el contable.`,
+      mismatch: (document: string, amount: number, money: (amount: number) => string) =>
+        `Factura ${document}: descuadre de ${money(Math.abs(amount))}. En el contable debe ${amount > 0 ? 'más' : 'menos'} que aquí, sin cobros pendientes que lo expliquen.`,
+      collectThis: 'Cobra según el saldo que ves aquí.',
+      tellOffice: 'Puedes registrar el cobro, pero avisa a la oficina para que lo revise.',
+      inBilling: (amount: string) => `En el contable: ${amount}`,
+    },
     receivables: 'Documentos por cobrar',
     noReceivables: 'Este cliente no tiene saldo pendiente.',
     pendingNumber: 'Pendiente de número',

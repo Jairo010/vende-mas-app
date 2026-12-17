@@ -23,6 +23,8 @@ export interface ReceivableResponseDto {
   paidAmount: number;
   externalPaidAmount: number;
   balance: number;
+  /** Absent on servers older than API ADR 0068. */
+  billing?: { balance: number; toRecord: number; mismatch: number } | null;
   status: string;
   installments: ReceivableInstallmentDto[];
   createdAt: string;

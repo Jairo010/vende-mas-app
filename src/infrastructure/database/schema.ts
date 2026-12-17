@@ -311,6 +311,9 @@ export const receivables = sqliteTable(
     total: real('total').notNull(),
     paidAmount: real('paid_amount').notNull().default(0),
     externalPaidAmount: real('external_paid_amount').notNull().default(0),
+    /** What the accounting system says it owes (API ADR 0068); null: not listed there yet. */
+    billingBalance: real('billing_balance'),
+    billingToRecord: real('billing_to_record').notNull().default(0),
     status: text('status').notNull(),
     syncStatus: syncStatus(),
     updatedAt: text('updated_at').notNull(),

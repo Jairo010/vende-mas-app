@@ -127,6 +127,13 @@
       "when": 1797446927830,
       "tag": "0017_visit_planned_day",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797542155995,
+      "tag": "0018_receivable_billing",
+      "breakpoints": true
     }
   ]
 }

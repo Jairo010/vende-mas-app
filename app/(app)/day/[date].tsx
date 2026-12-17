@@ -5,6 +5,7 @@ import { CalendarCheck, CalendarDays, ListChecks, Plus, Route } from 'lucide-rea
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { useZones } from '@/application/hooks/customers/use-zones';
+import { useFirstLoad } from '@/application/hooks/sync/use-first-load';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { useRescheduledVisits } from '@/application/hooks/visits/use-rescheduled-visits';
 import { useVisitInProgress } from '@/application/hooks/visits/use-visit-in-progress';
@@ -14,12 +15,13 @@ import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Button } from '@/presentation/components/ui/button';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import {
   FLOATING_BUTTON_HEIGHT,
   FloatingActionButton,
 } from '@/presentation/components/ui/floating-action-button';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { TaskCardsSkeleton } from '@/presentation/components/ui/skeletons';
 import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
 import { AgendaSummary } from '@/presentation/features/agenda/agenda-summary';
 import { DayTaskCard } from '@/presentation/features/agenda/day-task-card';
@@ -72,6 +74,7 @@ export default function DayScreen() {
   const { visits, isLoading } = useVisits(filter);
   const { visit: inProgress } = useVisitInProgress();
   const { syncNow, isSyncing } = useSyncNow();
+  const firstLoad = useFirstLoad();
   const allowedTo = usePermissionGate();
   const canAdd = date >= today;
   // The last task clears the phone's buttons, and the "+" when there is one.
@@ -105,15 +108,7 @@ export default function DayScreen() {
     router.push({ pathname: '/(app)/visit/new', params: { date: date < today ? today : date } });
 
   const content = (() => {
-    if (isLoading) {
-      return (
-        <View className="gap-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </View>
-      );
-    }
+    if (isLoading || (firstLoad && dayVisits.length === 0)) return <TaskCardsSkeleton summary />;
     if (dayVisits.length === 0 && moved.length === 0) {
       return (
         <EmptyState
@@ -126,7 +121,7 @@ export default function DayScreen() {
       );
     }
     return (
-      <>
+      <FadeInView className="gap-4">
         <AgendaSummary summary={countStatuses(dayVisits)} />
 
         {hasRoute || done.length > 0 ? (
@@ -202,7 +197,7 @@ export default function DayScreen() {
             ))}
           </Section>
         ))}
-      </>
+      </FadeInView>
     );
   })();
 

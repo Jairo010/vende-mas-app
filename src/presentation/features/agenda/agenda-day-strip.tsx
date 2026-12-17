@@ -13,6 +13,7 @@ export interface AgendaDayStripProps {
   /** The day shown in the middle when the strip appears. */
   focusDate: DateKey;
   summaries: ReadonlyMap<DateKey, DaySummary>;
+  loading?: boolean;
   selectedDate: DateKey;
   onSelectDay: (date: DateKey) => void;
 }
@@ -26,6 +27,7 @@ export function AgendaDayStrip({
   today,
   focusDate,
   summaries,
+  loading = false,
   selectedDate,
   onSelectDay,
 }: AgendaDayStripProps) {
@@ -59,6 +61,7 @@ export function AgendaDayStrip({
           date={date}
           today={today}
           summary={summaries.get(date)}
+          loading={loading}
           selected={date === selectedDate}
           onPress={onSelectDay}
         />

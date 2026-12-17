@@ -6,7 +6,9 @@ import type { CustomerEntity } from '@/core/entities/customer.entity';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { Input } from '@/presentation/components/ui/input';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import {
   CustomerLookupCard,
   looksLikeIdentification,
@@ -57,27 +59,33 @@ export function OrderCustomerPicker({ onPick }: OrderCustomerPickerProps) {
           autoCorrect={false}
         />
       </View>
-      <FlatList
-        data={customers}
-        keyExtractor={(customer) => customer.id}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1 }}
-        ItemSeparatorComponent={() => <View className="h-px bg-border" />}
-        renderItem={({ item }) => <CustomerListItem customer={item} onPress={pick} />}
-        ListEmptyComponent={
-          isLoading ? null : looksLikeIdentification(debouncedSearch) ? (
-            <View className="px-4">
-              <CustomerLookupCard identification={debouncedSearch} onFound={pick} />
-            </View>
-          ) : (
-            <EmptyState
-              icon={<Users size={32} color={colors.mutedForeground} />}
-              title={es.customers.noMatchesTitle}
-              description={es.customers.noMatchesDescription}
-            />
-          )
-        }
-      />
+      {isLoading ? (
+        <ListSkeleton leading />
+      ) : (
+        <FadeInView className="flex-1">
+          <FlatList
+            data={customers}
+            keyExtractor={(customer) => customer.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1 }}
+            ItemSeparatorComponent={() => <View className="h-px bg-border" />}
+            renderItem={({ item }) => <CustomerListItem customer={item} onPress={pick} />}
+            ListEmptyComponent={
+              looksLikeIdentification(debouncedSearch) ? (
+                <View className="px-4">
+                  <CustomerLookupCard identification={debouncedSearch} onFound={pick} />
+                </View>
+              ) : (
+                <EmptyState
+                  icon={<Users size={32} color={colors.mutedForeground} />}
+                  title={es.customers.noMatchesTitle}
+                  description={es.customers.noMatchesDescription}
+                />
+              )
+            }
+          />
+        </FadeInView>
+      )}
     </View>
   );
 }

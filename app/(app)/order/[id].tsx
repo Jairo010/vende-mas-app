@@ -14,7 +14,7 @@ import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { InstallmentList } from '@/presentation/features/collections/installment-list';
 import { OrderLineRow } from '@/presentation/features/orders/order-line-row';
@@ -56,10 +56,7 @@ export default function OrderDetailScreen() {
       <View className="flex-1 bg-background">
         <ScreenHeader title={es.orders.detailTitle} onBack={goBack} />
         {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-28" />
-            <Skeleton className="h-56" />
-          </View>
+          <DetailSkeleton cards={[5, 3]} />
         ) : (
           <EmptyState
             icon={<PackageX size={32} color={colors.mutedForeground} />}

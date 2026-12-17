@@ -12,7 +12,7 @@ import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui
 import { Badge } from '@/presentation/components/ui/badge';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { PAYMENT_METHOD_VISUALS } from '@/presentation/features/collections/payment-method-visuals';
 import { CollectionSplitView } from '@/presentation/features/collections/collection-split-view';
 import { PaymentBalancesView } from '@/presentation/features/collections/payment-balances';
@@ -47,10 +47,7 @@ export default function PaymentDetailScreen() {
       <View className="flex-1 bg-background">
         <ScreenHeader title={es.collections.receipt.title} onBack={goBack} />
         {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-32" />
-            <Skeleton className="h-48" />
-          </View>
+          <DetailSkeleton cards={[5, 2]} />
         ) : (
           <EmptyState
             icon={<ReceiptText size={32} color={colors.mutedForeground} />}

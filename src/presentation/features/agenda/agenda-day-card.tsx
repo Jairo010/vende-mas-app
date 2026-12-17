@@ -1,5 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { WEEKDAY_LABELS } from '@/presentation/components/ui/month-grid';
+import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { es } from '@/shared/i18n/es';
 import { formatDayLabel, weekdayOf, type DateKey } from '@/shared/utils/date';
 import { dayTense, type DaySummary, type DayTense } from './day-summary';
@@ -14,6 +16,8 @@ export interface AgendaDayCardProps {
   date: DateKey;
   today: DateKey;
   summary: DaySummary | undefined;
+  /** Its tasks are still being read. */
+  loading?: boolean;
   /** The day whose summary the home shows under the calendar. */
   selected?: boolean;
   onPress: (date: DateKey) => void;
@@ -75,6 +79,7 @@ export function AgendaDayCard({
   date,
   today,
   summary,
+  loading = false,
   selected = false,
   onPress,
 }: AgendaDayCardProps) {
@@ -107,8 +112,13 @@ export function AgendaDayCard({
         {Number(date.slice(8, 10))}
       </Text>
 
-      {summary ? (
-        <>
+      {loading ? (
+        <View className="mt-2 flex-1 justify-between">
+          <Skeleton className="h-5 w-12 rounded-full" />
+          <Skeleton className="h-3 w-16 rounded-md" />
+        </View>
+      ) : summary ? (
+        <FadeInView className="flex-1">
           <View className="mb-2 mt-1 flex-row flex-wrap gap-1">
             {TASK_TYPE_ORDER.filter((type) => summary.byType[type] > 0).map((type) => (
               <TaskTypeCount key={type} type={type} count={summary.byType[type]} />
@@ -117,7 +127,7 @@ export function AgendaDayCard({
           <View className="mt-auto">
             <DayOutcome summary={summary} tense={tense} />
           </View>
-        </>
+        </FadeInView>
       ) : (
         <Text className="mt-auto text-xs text-muted-foreground">{t.noTasks}</Text>
       )}

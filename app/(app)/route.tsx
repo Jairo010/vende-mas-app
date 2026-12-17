@@ -12,6 +12,7 @@ import { OfflineBanner } from '@/presentation/components/feedback/offline-banner
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { TaskCardsSkeleton } from '@/presentation/components/ui/skeletons';
 import { DayTaskCard } from '@/presentation/features/agenda/day-task-card';
 import { RouteMap } from '@/presentation/features/route/route-map';
 import { RouteStopRow } from '@/presentation/features/route/route-stop-row';
@@ -68,8 +69,7 @@ export default function RouteScreen() {
         <View className="gap-3 p-4">
           <Text className="text-center text-sm text-muted-foreground">{es.route.computing}</Text>
           <Skeleton className="h-64" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
+          <TaskCardsSkeleton cards={3} />
         </View>
       );
     }

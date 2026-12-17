@@ -24,7 +24,7 @@ import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { CardsSkeleton } from '@/presentation/components/ui/skeletons';
 import { PaymentForm } from '@/presentation/features/collections/payment-form';
 import { es } from '@/shared/i18n/es';
 import { zonedInstant } from '@/shared/utils/date';
@@ -169,9 +169,8 @@ export default function NewPaymentScreen() {
         onBack={holdsSeller ? warnPhoto : () => router.back()}
       />
       {isLoading ? (
-        <View className="gap-3 p-4">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-40" />
+        <View className="p-4">
+          <CardsSkeleton cards={[1, 4]} />
         </View>
       ) : receivables.length === 0 ? (
         <EmptyState

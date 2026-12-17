@@ -15,6 +15,8 @@ export interface AgendaCalendarProps {
   month: MonthKey;
   today: DateKey;
   summaries: ReadonlyMap<DateKey, DaySummary>;
+  /** The days are still being read: each one shows a placeholder for its tasks. */
+  loading?: boolean;
   onMonthChange: (month: MonthKey) => void;
   /** The day shown under the calendar. */
   selectedDate: DateKey;
@@ -40,6 +42,7 @@ export function AgendaCalendar({
   month,
   today,
   summaries,
+  loading = false,
   onMonthChange,
   selectedDate,
   onSelectDay,
@@ -117,6 +120,7 @@ export function AgendaCalendar({
         today={today}
         focusDate={monthOf(today) === month ? today : `${month}-01`}
         summaries={summaries}
+        loading={loading}
         selectedDate={selectedDate}
         onSelectDay={(date) => {
           Haptics.selectionAsync().catch(() => {});

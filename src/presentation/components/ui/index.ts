@@ -13,6 +13,8 @@ export * from './bottom-sheet';
 export * from './sheet-notes-input';
 export * from './keyboard-form';
 export * from './skeleton';
+export * from './skeletons';
+export * from './fade-in-view';
 export * from './segmented-control';
 export * from './stepper';
 export * from './chip';

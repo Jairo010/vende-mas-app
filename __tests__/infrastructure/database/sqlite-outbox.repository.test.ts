@@ -180,7 +180,7 @@ describe('a queued visit that replaces another (API ADR 0060)', () => {
     const schedule = (scheduledAt: string) =>
       visitRepository.schedule({ type: 'ORDER', customerId: 'customer-1', scheduledAt }, SELLER);
     const first = await schedule('2099-10-16T15:00:00Z');
-    await schedule('2099-10-20T15:00:00Z');
+    await schedule('2099-10-17T15:00:00Z');
     expect((await visitRepository.findById(first.id))?.status).toBe('RESCHEDULED');
     const [, second] = await outboxRepository.listPending(10);
     await outboxRepository.markRejected(second.seq, { code: 'X', message: 'No' });

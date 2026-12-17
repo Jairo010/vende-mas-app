@@ -33,6 +33,7 @@ export function Avatar({ name, imageUri, size = 'md', className = '' }: AvatarPr
         source={source}
         style={{ width: config.px, height: config.px, borderRadius: config.px / 3.5 }}
         contentFit="cover"
+        transition={200}
         accessibilityLabel={name}
       />
     );

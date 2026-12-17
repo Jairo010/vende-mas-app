@@ -8,7 +8,8 @@ import type { VisitEntity } from '@/core/entities/visit.entity';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
+import { TaskCardsSkeleton } from '@/presentation/components/ui/skeletons';
 import { splitDayTasks } from '@/presentation/features/agenda/day-tasks';
 import { VisitCard } from '@/presentation/features/visits/visit-card';
 import { es } from '@/shared/i18n/es';
@@ -87,17 +88,18 @@ export default function HistoryScreen() {
         contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1, paddingBottom: bottomPadding }}
       >
         {isLoading ? (
-          <>
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
-          </>
+          <TaskCardsSkeleton cards={3} />
         ) : done.length === 0 ? (
           <EmptyState
             icon={<ListChecks size={32} color={colors.mutedForeground} />}
             title={t.empty}
           />
         ) : (
-          done.map((visit) => <VisitCard key={visit.id} visit={visit} onPress={openVisit} />)
+          <FadeInView className="gap-3">
+            {done.map((visit) => (
+              <VisitCard key={visit.id} visit={visit} onPress={openVisit} />
+            ))}
+          </FadeInView>
         )}
       </ScrollView>
       <BottomEdge />

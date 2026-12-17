@@ -4,7 +4,9 @@ import type { OrderEntity } from '@/core/entities/order.entity';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Card } from '@/presentation/components/ui/card';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { ListItem } from '@/presentation/components/ui/list-item';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import { es } from '@/shared/i18n/es';
 import { formatVisitSchedule } from '../visits/visit-schedule';
 import { OrderListItem } from '../orders/order-list-item';
@@ -13,23 +15,33 @@ import { VISIT_STATUS_VISUALS, VISIT_TYPE_VISUALS } from '../visits/visit-visual
 export interface CustomerHistoryProps {
   visits: readonly VisitEntity[];
   orders: readonly OrderEntity[];
+  loadingVisits?: boolean;
+  loadingOrders?: boolean;
   onOpenVisit: (visit: VisitEntity) => void;
   onOpenOrder: (order: OrderEntity) => void;
 }
 
 function Section({
   title,
+  loading,
   empty,
   children,
 }: {
   title: string;
+  loading: boolean;
   empty: string | null;
   children: ReactNode;
 }) {
   return (
     <Card className="overflow-hidden p-0">
       <Text className="px-4 pb-2 pt-4 text-base font-semibold text-foreground">{title}</Text>
-      {empty ? <Text className="px-4 pb-4 text-sm text-muted-foreground">{empty}</Text> : children}
+      {loading ? (
+        <ListSkeleton rows={3} />
+      ) : empty ? (
+        <Text className="px-4 pb-4 text-sm text-muted-foreground">{empty}</Text>
+      ) : (
+        <FadeInView>{children}</FadeInView>
+      )}
     </Card>
   );
 }
@@ -38,6 +50,8 @@ function Section({
 export function CustomerHistory({
   visits,
   orders,
+  loadingVisits = false,
+  loadingOrders = false,
   onOpenVisit,
   onOpenOrder,
 }: CustomerHistoryProps) {
@@ -45,6 +59,7 @@ export function CustomerHistory({
     <View className="gap-4">
       <Section
         title={es.customers.history.visits}
+        loading={loadingVisits}
         empty={visits.length === 0 ? es.customers.history.noVisits : null}
       >
         {visits.map((visit) => {
@@ -66,6 +81,7 @@ export function CustomerHistory({
 
       <Section
         title={es.customers.history.orders}
+        loading={loadingOrders}
         empty={orders.length === 0 ? es.customers.history.noOrders : null}
       >
         {orders.map((order) => (

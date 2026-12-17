@@ -26,7 +26,7 @@ import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { CollectionPanel } from '@/presentation/features/collections/collection-panel';
 import { CustomerHistory } from '@/presentation/features/customers/customer-history';
 import { CustomerLocationCard } from '@/presentation/features/customers/customer-location-card';
@@ -71,9 +71,9 @@ export default function CustomerDetailScreen() {
   const { customer, isLoading } = useCustomer(id);
   const canManage = useCanManageCustomer(customer);
   const { zones } = useZones();
-  const { visits } = useCustomerVisits(id);
+  const { visits, isLoading: isLoadingVisits } = useCustomerVisits(id);
   const ordersFilter = useMemo(() => ({ customerId: id }), [id]);
-  const { orders } = useOrders(ordersFilter);
+  const { orders, isLoading: isLoadingOrders } = useOrders(ordersFilter);
   const photo = usePhotoSource(customer?.storePhotoUrl ?? customer?.storePhotoLocalUri);
 
   const goBack = () =>
@@ -84,10 +84,7 @@ export default function CustomerDetailScreen() {
       <View className="flex-1 bg-background">
         <ScreenHeader title={es.customers.detailTitle} onBack={goBack} />
         {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-48" />
-            <Skeleton className="h-56" />
-          </View>
+          <DetailSkeleton cards={[1, 2, 6]} />
         ) : (
           <EmptyState
             icon={<UserX size={32} color={colors.mutedForeground} />}
@@ -114,6 +111,7 @@ export default function CustomerDetailScreen() {
               source={photo}
               style={{ width: '100%', height: PHOTO_HEIGHT }}
               contentFit="cover"
+              transition={200}
               accessibilityLabel={customer.tradeName}
             />
           ) : null}
@@ -239,6 +237,8 @@ export default function CustomerDetailScreen() {
         <CustomerHistory
           visits={visits}
           orders={orders}
+          loadingVisits={isLoadingVisits}
+          loadingOrders={isLoadingOrders}
           onOpenVisit={(visit) =>
             router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } })
           }

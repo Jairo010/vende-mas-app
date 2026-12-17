@@ -97,7 +97,7 @@ describe('SqliteVisitRepository', () => {
     });
   });
 
-  describe('one active task per customer (API ADR 0060)', () => {
+  describe('one task per customer and week (API ADR 0067)', () => {
     const schedule = (type: 'ORDER' | 'COLLECTION', day: string, parentVisitId?: string) =>
       repository.schedule(
         {
@@ -113,7 +113,7 @@ describe('SqliteVisitRepository', () => {
     const set = (id: string, values: Partial<typeof visits.$inferInsert>) =>
       db.update(visits).set(values).where(eq(visits.id, id)).run();
 
-    it('replaces the sales visit with another one, and queues only the new one', async () => {
+    it('replaces the one of its week, leaves the others, and queues only the new one', async () => {
       const first = await schedule('ORDER', '2026-10-16');
       const collection = await schedule('COLLECTION', '2026-10-20');
       set(first.id, { status: 'SCHEDULED', replacedById: null, replacedByScheduledAt: null });
@@ -152,15 +152,15 @@ describe('SqliteVisitRepository', () => {
       });
     });
 
-    it('does not take the next installment when a cancelled collection goes on', async () => {
+    it('puts a sales visit in the place of the collection of its week', async () => {
+      const first = await schedule('COLLECTION', '2026-10-16');
       const next = await schedule('COLLECTION', '2026-10-21');
-      const cancelled = await schedule('COLLECTION', '2026-10-13');
-      set(next.id, { status: 'SCHEDULED', replacedById: null });
-      set(cancelled.id, { status: 'CANCELLED' });
 
-      await schedule('COLLECTION', '2026-10-16', cancelled.id);
+      const order = await schedule('ORDER', '2026-10-17');
 
-      expect(await statusOf(next.id)).toBe('SCHEDULED');
+      expect(await statusOf(first.id)).toBe('RESCHEDULED');
+      const active = await repository.findActiveByCustomer('customer-1');
+      expect(active.map(({ id }) => id)).toEqual([order.id, next.id]);
     });
   });
 

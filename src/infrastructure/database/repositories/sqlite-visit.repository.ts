@@ -198,7 +198,7 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
         }
       }
       const { replaced, isGenerated } = planActiveVisits({
-        type: input.type,
+        date: toDateKey(scheduledAt),
         active: this.loadActive(tx, input.customerId),
         parent,
         dayOf: toDateKey,

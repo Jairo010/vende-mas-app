@@ -42,9 +42,10 @@ import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
+import { OpenReceivables } from '@/presentation/features/collections/open-receivables';
 import { CancelVisitSheet } from '@/presentation/features/visits/cancel-visit-sheet';
 import { PostponeVisitSheet } from '@/presentation/features/visits/postpone-visit-sheet';
 import { CheckpointCard } from '@/presentation/features/visits/checkpoint-card';
@@ -139,11 +140,7 @@ export default function VisitScreen() {
       <View className="flex-1 bg-background">
         <ScreenHeader title={es.visits.detailTitle} onBack={goBack} />
         {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-40" />
-            <Skeleton className="h-24" />
-            <Skeleton className="h-48" />
-          </View>
+          <DetailSkeleton cards={[2, 4]} />
         ) : (
           <EmptyState
             icon={<CalendarX size={32} color={colors.mutedForeground} />}
@@ -460,6 +457,11 @@ export default function VisitScreen() {
               <Text className="mb-1 text-sm text-muted-foreground">{es.visits.fields.notes}</Text>
               <Text className="text-sm text-foreground">{visit.notes}</Text>
             </Card>
+          ) : null}
+
+          {/* One task collects everything the customer owes (API ADR 0067). */}
+          {visit.status === 'SCHEDULED' && visit.type === 'COLLECTION' ? (
+            <OpenReceivables customerId={visit.customerId} />
           ) : null}
 
           {visit.start ? (

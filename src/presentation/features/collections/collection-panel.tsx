@@ -1,16 +1,16 @@
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useCanCollect } from '@/application/hooks/collections/use-can-collect';
-import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { usePayments } from '@/application/hooks/collections/use-payments';
-import { useReceivables } from '@/application/hooks/collections/use-receivables';
 import type { PaymentEntity } from '@/core/entities/payment.entity';
 import { Card } from '@/presentation/components/ui/card';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
+import { CardsSkeleton } from '@/presentation/components/ui/skeletons';
 import { es } from '@/shared/i18n/es';
 import { CustomerBalanceCard } from './customer-balance-card';
+import { OpenReceivables } from './open-receivables';
 import { PaymentListItem } from './payment-list-item';
-import { ReceivableCard } from './receivable-card';
 
 export interface CollectionPanelProps {
   customerId: string;
@@ -28,33 +28,22 @@ export function CollectionPanel({
   onCollect,
   onOpenPayment,
 }: CollectionPanelProps) {
-  const { settings } = useCollectionsSettings();
-  const { balance } = useCustomerBalance(customerId);
+  const { balance, isLoading } = useCustomerBalance(customerId);
   const canCollect = useCanCollect(customerId, visitId);
-  const receivableFilter = useMemo(() => ({ customerId, onlyOpen: true }), [customerId]);
-  const { receivables } = useReceivables(receivableFilter);
   const paymentFilter = useMemo(() => ({ visitId }), [visitId]);
   const { payments } = usePayments(paymentFilter, Boolean(visitId));
-  const now = new Date();
 
   return (
     <View className="gap-4">
-      <CustomerBalanceCard balance={balance} onCollect={canCollect ? onCollect : undefined} />
+      {isLoading ? (
+        <CardsSkeleton cards={[1]} />
+      ) : (
+        <FadeInView>
+          <CustomerBalanceCard balance={balance} onCollect={canCollect ? onCollect : undefined} />
+        </FadeInView>
+      )}
 
-      {receivables.length > 0 ? (
-        <View className="gap-3">
-          <Text className="text-base font-semibold text-foreground">
-            {es.collections.receivables}
-          </Text>
-          {receivables.map((receivable) => (
-            <ReceivableCard
-              key={receivable.id}
-              receivable={receivable}
-              overdue={receivable.overdueAmount(now, settings.overdueGraceDays)}
-            />
-          ))}
-        </View>
-      ) : null}
+      <OpenReceivables customerId={customerId} />
 
       {visitId ? (
         <Card className="overflow-hidden p-0">

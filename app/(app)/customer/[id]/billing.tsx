@@ -11,7 +11,7 @@ import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { notify } from '@/presentation/components/feedback/toast';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { BillingDataForm } from '@/presentation/features/customers/billing-data-form';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
@@ -61,10 +61,7 @@ export default function CustomerBillingScreen() {
         onBack={() => router.back()}
       />
       {isLoading ? (
-        <View className="gap-3 p-4">
-          <Skeleton className="h-16" />
-          <Skeleton className="h-72" />
-        </View>
+        <DetailSkeleton cards={[6]} />
       ) : !customer ? (
         <EmptyState
           icon={<UserX size={32} color={colors.mutedForeground} />}

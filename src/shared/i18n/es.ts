@@ -517,7 +517,7 @@ export const es = {
     active: {
       title: 'Este cliente ya tiene una tarea',
       replaceDescription:
-        'Si continúas, la nueva visita la reemplaza y la anterior queda como reprogramada.',
+        'Si continúas, la nueva visita reemplaza a la de esa semana, que queda como reprogramada.',
       keepDescription: 'Si continúas, el cliente quedará con las dos.',
       replaced: 'Se reemplaza',
       kept: 'Se mantiene',

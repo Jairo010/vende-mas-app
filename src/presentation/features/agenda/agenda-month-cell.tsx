@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import type { VisitEntity } from '@/core/entities/visit.entity';
+import { Skeleton } from '@/presentation/components/ui/skeleton';
 import { es } from '@/shared/i18n/es';
 import { formatDayLabel, type DateKey } from '@/shared/utils/date';
 import { dayTense, type DaySummary, type DayTense } from './day-summary';
@@ -155,6 +156,8 @@ export interface AgendaMonthCellProps {
   /** A day of the weeks around the month: shown faded. */
   outside: boolean;
   summary: DaySummary | undefined;
+  /** Its tasks are still being read. */
+  loading?: boolean;
   /** How much the cell tells; `normal` when left out. */
   zoom?: MonthZoom;
   /** The day's tasks in the order they are listed; only used when zoomed in. */
@@ -177,6 +180,7 @@ export function AgendaMonthCell({
   today,
   outside,
   summary,
+  loading = false,
   zoom = 'normal',
   tasks = [],
   wide = false,
@@ -239,6 +243,8 @@ export function AgendaMonthCell({
           )
         ) : null}
       </View>
+
+      {loading ? <Skeleton className="mt-1 h-2.5 w-3/4 rounded-md" /> : null}
 
       {zoom === 'detail' && tasks.length > 0 ? <Stores tasks={tasks} /> : null}
 

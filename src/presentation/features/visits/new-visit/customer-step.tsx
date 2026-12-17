@@ -10,7 +10,9 @@ import { Avatar } from '@/presentation/components/ui/avatar';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { Input } from '@/presentation/components/ui/input';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import {
   CustomerLookupCard,
   looksLikeIdentification,
@@ -194,19 +196,23 @@ export function CustomerStep({
       ) : null}
 
       <Card className="overflow-hidden p-0">
-        {customers.length === 0 && !isLoading ? (
+        {isLoading ? (
+          <ListSkeleton rows={5} leading />
+        ) : customers.length === 0 ? (
           <Text className="p-4 text-center text-sm text-muted-foreground">
             {es.newVisit.noCustomers}
           </Text>
         ) : (
-          customers.map((customer, index) => (
-            <View key={customer.id} className={index > 0 ? 'border-t border-border' : ''}>
-              <CustomerListItem
-                customer={customer}
-                onPress={(picked) => onChange({ kind: 'existing', customer: picked })}
-              />
-            </View>
-          ))
+          <FadeInView>
+            {customers.map((customer, index) => (
+              <View key={customer.id} className={index > 0 ? 'border-t border-border' : ''}>
+                <CustomerListItem
+                  customer={customer}
+                  onPress={(picked) => onChange({ kind: 'existing', customer: picked })}
+                />
+              </View>
+            ))}
+          </FadeInView>
         )}
       </Card>
     </View>

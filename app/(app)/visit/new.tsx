@@ -117,17 +117,6 @@ export default function NewVisitScreen() {
   const { activeVisits } = useActiveVisits(
     selection?.kind === 'existing' ? selection.customer.id : undefined,
   );
-  // What happens to the task the customer already has (API ADR 0060).
-  const activePlan = useMemo(
-    () =>
-      planActiveVisits({
-        type: type ?? 'OPPORTUNITY',
-        active: activeVisits,
-        parent,
-        dayOf: toDateKey,
-      }),
-    [type, activeVisits, parent],
-  );
   const weekdays = useMemo(() => routeWeekdaysOf(zoneId, routeDays), [zoneId, routeDays]);
   const nextWeekDate = nextWeekRouteDay(today, weekdays);
   const scheduledDate = dateChosen
@@ -137,6 +126,17 @@ export default function NewVisitScreen() {
       : date < minDate
         ? minDate
         : date;
+  // What happens to the task the customer already has that week (API ADR 0067).
+  const activePlan = useMemo(
+    () =>
+      planActiveVisits({
+        date: scheduledDate,
+        active: activeVisits,
+        parent,
+        dayOf: toDateKey,
+      }),
+    [scheduledDate, activeVisits, parent],
+  );
 
   // Follow-up / visit from a customer: preselect it once it is read from the device.
   useEffect(() => {

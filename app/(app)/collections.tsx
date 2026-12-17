@@ -10,7 +10,10 @@ import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { SegmentedControl } from '@/presentation/components/ui/segmented-control';
+import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import { PaymentListItem } from '@/presentation/features/collections/payment-list-item';
 import { PAYMENT_METHOD_VISUALS } from '@/presentation/features/collections/payment-method-visuals';
 import { es } from '@/shared/i18n/es';
@@ -74,12 +77,21 @@ export default function CollectionsScreen() {
             <Card className="gap-3 p-4">
               <View>
                 <Text className="text-xs text-muted-foreground">{es.collections.total}</Text>
-                <Text className="text-2xl font-bold text-foreground">
-                  {formatCurrency(totals.total)}
-                </Text>
-                <Text className="text-xs text-muted-foreground">
-                  {payments.length} {es.collections.count}
-                </Text>
+                {isLoading ? (
+                  <View className="gap-2 py-1.5">
+                    <Skeleton className="h-6 w-28 rounded-md" />
+                    <Skeleton className="h-3 w-16 rounded-md" />
+                  </View>
+                ) : (
+                  <FadeInView>
+                    <Text className="text-2xl font-bold text-foreground">
+                      {formatCurrency(totals.total)}
+                    </Text>
+                    <Text className="text-xs text-muted-foreground">
+                      {payments.length} {es.collections.count}
+                    </Text>
+                  </FadeInView>
+                )}
               </View>
               <View className="gap-1.5">
                 <Text className="text-xs font-semibold uppercase text-muted-foreground">
@@ -123,7 +135,9 @@ export default function CollectionsScreen() {
           />
         }
         ListEmptyComponent={
-          isLoading ? null : (
+          isLoading ? (
+            <ListSkeleton rows={4} leading />
+          ) : (
             <EmptyState
               icon={<HandCoins size={32} color={colors.mutedForeground} />}
               title={es.collections.noPayments}

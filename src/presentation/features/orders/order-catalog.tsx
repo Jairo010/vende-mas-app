@@ -13,7 +13,9 @@ import { bestPromotion } from '@/core/value-objects/order-pricing';
 import { notify } from '@/presentation/components/feedback/toast';
 import { Button } from '@/presentation/components/ui/button';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { Input } from '@/presentation/components/ui/input';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value';
 import { es } from '@/shared/i18n/es';
 import { todayKey, toDateKey } from '@/shared/utils/date';
@@ -216,83 +218,87 @@ export function OrderCatalog({
       </Text>
 
       <View className="mt-2 flex-1">
-        <FlashList
-          data={items}
-          // Rows read the cart: they render again when a quantity changes.
-          extraData={quantities}
-          keyExtractor={(item) => (item.kind === 'product' ? item.key : item.kind)}
-          getItemType={(item) => item.kind}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: bottomInset }}
-          renderItem={({ item }) => {
-            if (item.kind === 'history-header') {
-              return (
-                <View className="gap-3 px-4 pb-3 pt-1">
-                  <View className="flex-row items-center gap-2">
-                    <History size={16} color={colors.primary} />
-                    <Text
-                      className="flex-1 text-sm font-semibold text-foreground"
-                      numberOfLines={1}
-                    >
-                      {t.history.title(customerName)}
-                    </Text>
-                  </View>
-                  {lastPurchase.length > 0 ? (
-                    <Button
-                      testID="order-repeat-last-purchase"
-                      variant="outline"
-                      leftIcon={<Repeat size={16} color={colors.foreground} />}
-                      onPress={repeatLastPurchase}
-                    >
-                      {t.history.repeat(lastPurchase.length)}
-                    </Button>
-                  ) : null}
-                </View>
-              );
-            }
-            if (item.kind === 'catalog-header') {
-              return (
-                <Text className="px-4 pb-2 pt-5 text-sm font-semibold text-foreground">
-                  {t.allProducts}
-                </Text>
-              );
-            }
-            return (
-              <CatalogProductRow
-                product={item.product}
-                quantity={quantities[item.product.id] ?? 0}
-                promotions={promotions}
-                pricedAt={pricedAt}
-                purchase={historyByProduct.get(item.product.id)}
-                vehicle={vehicle}
-                onChangeQuantity={onChangeQuantity}
-                onOpenQuantity={setSheetProduct}
-              />
-            );
-          }}
-          ListEmptyComponent={
-            isLoading ? null : (
-              <EmptyState
-                icon={<PackageSearch size={32} color={colors.mutedForeground} />}
-                title={isSearching ? es.customers.noMatchesTitle : t.emptyTitle}
-                description={
-                  isFiltering
-                    ? es.orders.filters.noMatches
-                    : isSearching
-                      ? t.noMatches
-                      : t.emptyDescription
+        {isLoading ? (
+          <ListSkeleton />
+        ) : (
+          <FadeInView className="flex-1">
+            <FlashList
+              data={items}
+              // Rows read the cart: they render again when a quantity changes.
+              extraData={quantities}
+              keyExtractor={(item) => (item.kind === 'product' ? item.key : item.kind)}
+              getItemType={(item) => item.kind}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: bottomInset }}
+              renderItem={({ item }) => {
+                if (item.kind === 'history-header') {
+                  return (
+                    <View className="gap-3 px-4 pb-3 pt-1">
+                      <View className="flex-row items-center gap-2">
+                        <History size={16} color={colors.primary} />
+                        <Text
+                          className="flex-1 text-sm font-semibold text-foreground"
+                          numberOfLines={1}
+                        >
+                          {t.history.title(customerName)}
+                        </Text>
+                      </View>
+                      {lastPurchase.length > 0 ? (
+                        <Button
+                          testID="order-repeat-last-purchase"
+                          variant="outline"
+                          leftIcon={<Repeat size={16} color={colors.foreground} />}
+                          onPress={repeatLastPurchase}
+                        >
+                          {t.history.repeat(lastPurchase.length)}
+                        </Button>
+                      ) : null}
+                    </View>
+                  );
                 }
-                {...(isFiltering && {
-                  actionLabel: es.orders.filters.clear,
-                  onActionPress: () => {
-                    onChangeFilters({});
-                    onChangeVehicle(null);
-                  },
-                })}
-              />
-            )
-          }
-        />
+                if (item.kind === 'catalog-header') {
+                  return (
+                    <Text className="px-4 pb-2 pt-5 text-sm font-semibold text-foreground">
+                      {t.allProducts}
+                    </Text>
+                  );
+                }
+                return (
+                  <CatalogProductRow
+                    product={item.product}
+                    quantity={quantities[item.product.id] ?? 0}
+                    promotions={promotions}
+                    pricedAt={pricedAt}
+                    purchase={historyByProduct.get(item.product.id)}
+                    vehicle={vehicle}
+                    onChangeQuantity={onChangeQuantity}
+                    onOpenQuantity={setSheetProduct}
+                  />
+                );
+              }}
+              ListEmptyComponent={
+                <EmptyState
+                  icon={<PackageSearch size={32} color={colors.mutedForeground} />}
+                  title={isSearching ? es.customers.noMatchesTitle : t.emptyTitle}
+                  description={
+                    isFiltering
+                      ? es.orders.filters.noMatches
+                      : isSearching
+                        ? t.noMatches
+                        : t.emptyDescription
+                  }
+                  {...(isFiltering && {
+                    actionLabel: es.orders.filters.clear,
+                    onActionPress: () => {
+                      onChangeFilters({});
+                      onChangeVehicle(null);
+                    },
+                  })}
+                />
+              }
+            />
+          </FadeInView>
+        )}
       </View>
 
       <QuantitySheet

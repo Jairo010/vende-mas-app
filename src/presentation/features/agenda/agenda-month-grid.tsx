@@ -43,6 +43,8 @@ export interface AgendaMonthGridProps {
   month: MonthKey;
   today: DateKey;
   summaries: ReadonlyMap<DateKey, DaySummary>;
+  /** The month is still being read: each day shows a placeholder. */
+  loading?: boolean;
   /** Where the new month comes from: 1 the next one, -1 the previous one. */
   direction: 1 | -1;
   zoom: MonthZoom;
@@ -66,6 +68,7 @@ export function AgendaMonthGrid({
   month,
   today,
   summaries,
+  loading = false,
   direction,
   zoom,
   maxZoom,
@@ -123,6 +126,7 @@ export function AgendaMonthGrid({
           today={today}
           outside={monthOf(date) !== month}
           summary={summaries.get(date)}
+          loading={loading}
           zoom={zoom}
           tasks={detail ? tasksByDay.get(date) : undefined}
           wide={wide && !detail}

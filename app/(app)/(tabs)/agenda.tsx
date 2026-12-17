@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { ListChecks, Plus } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
+import { useFirstLoad } from '@/application/hooks/sync/use-first-load';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { useVisitInProgress } from '@/application/hooks/visits/use-visit-in-progress';
 import { useVisits } from '@/application/hooks/visits/use-visits';
@@ -10,7 +11,8 @@ import { OfflineBanner } from '@/presentation/components/feedback/offline-banner
 import { SyncStatusPill } from '@/presentation/components/feedback/sync-status-pill';
 import { Button } from '@/presentation/components/ui/button';
 import { FloatingActionButton } from '@/presentation/components/ui/floating-action-button';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
+import { SummarySkeleton } from '@/presentation/components/ui/skeletons';
 import { AgendaCalendar } from '@/presentation/features/agenda/agenda-calendar';
 import { countStatuses } from '@/presentation/features/agenda/agenda-marks';
 import { AgendaDayOverview } from '@/presentation/features/agenda/agenda-day-overview';
@@ -55,12 +57,13 @@ export default function AgendaScreen() {
   // The day whose summary shows under the calendar: today until another one is pressed.
   const [selected, setSelected] = useState<DateKey>(today);
 
-  const { summaries, refetchResults } = useAgendaMonth(month);
+  const { summaries, refetchResults, isLoading: isLoadingMonth } = useAgendaMonth(month);
   const todayFilter = useMemo(() => dayRange(today), [today]);
   // Apart from the month on screen: today's card does not follow the calendar.
   const { visits: todayVisits, isLoading } = useVisits(todayFilter);
   const { visit: inProgress } = useVisitInProgress();
   const { syncNow, isSyncing } = useSyncNow();
+  const firstLoad = useFirstLoad();
 
   const ownToday = useMemo(
     () =>
@@ -114,6 +117,7 @@ export default function AgendaScreen() {
           month={month}
           today={today}
           summaries={summaries}
+          loading={isLoadingMonth || (firstLoad && summaries.size === 0)}
           onMonthChange={(next) => {
             setMonth(next);
             // A day of the month on screen: its summary is the one known.
@@ -136,10 +140,12 @@ export default function AgendaScreen() {
             />
           ) : (
             <>
-              {isLoading ? (
-                <Skeleton className="h-28" />
+              {isLoading || (firstLoad && ownToday.length === 0) ? (
+                <SummarySkeleton />
               ) : (
-                <AgendaSummary summary={countStatuses(ownToday)} />
+                <FadeInView>
+                  <AgendaSummary summary={countStatuses(ownToday)} />
+                </FadeInView>
               )}
               <Button
                 testID="agenda-view-today"

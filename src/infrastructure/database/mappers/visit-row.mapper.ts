@@ -40,6 +40,7 @@ function toCustomerSummary(row: CustomerRow | null): VisitCustomerSummary | null
     latitude: row.latitude,
     longitude: row.longitude,
     storePhotoUrl: row.storePhotoUrl ?? row.storePhotoLocalUri,
+    zoneId: row.zoneId,
   };
 }
 
@@ -73,6 +74,15 @@ export class VisitRowMapper {
       createdById: row.createdById,
       customerId: row.customerId,
       parentVisitId: row.parentVisitId,
+      replacedBy:
+        row.replacedById && row.replacedByScheduledAt
+          ? {
+              id: row.replacedById,
+              scheduledAt: row.replacedByScheduledAt,
+              sellerName: row.replacedBySellerName,
+            }
+          : null,
+      plannedDay: row.plannedDay,
       customer: toCustomerSummary(customer),
       syncStatus: row.syncStatus as LocalSyncStatus,
       createdAt: row.createdAt,
@@ -110,6 +120,10 @@ export class VisitRowMapper {
       createdById: entity.createdById,
       customerId: entity.customerId,
       parentVisitId: entity.parentVisitId,
+      replacedById: entity.replacedBy?.id ?? null,
+      replacedByScheduledAt: entity.replacedBy?.scheduledAt ?? null,
+      replacedBySellerName: entity.replacedBy?.sellerName ?? null,
+      plannedDay: entity.plannedDay,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };

@@ -9,6 +9,7 @@ import { useThemeColors } from '@/theme';
 
 export interface CustomerBalanceCardProps {
   balance: CustomerBalance;
+  /** Without it there is a debt that somebody else collects. */
   onCollect?: () => void;
 }
 
@@ -46,6 +47,9 @@ export function CustomerBalanceCard({ balance, onCollect }: CustomerBalanceCardP
         >
           {es.collections.register}
         </Button>
+      ) : null}
+      {hasDebt && !onCollect ? (
+        <Text className="text-sm text-muted-foreground">{es.collections.otherCollector}</Text>
       ) : null}
     </Card>
   );

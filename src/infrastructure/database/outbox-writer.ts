@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import type { LocalSyncStatus } from '@/core/types/visit.types';
 import type { NewOutboxOperation, SyncEntityType } from '@/core/types/sync.types';
 import type { AppDatabase } from './database.types';
@@ -103,7 +103,11 @@ export function setEntitySyncStatus(
       db.update(orders).set({ syncStatus: status }).where(eq(orders.id, entityId)).run();
       break;
     case 'PAYMENT':
-      db.update(payments).set({ syncStatus: status }).where(eq(payments.id, entityId)).run();
+      // A collection is queued once, by its receipt: every payment of it (API ADR 0053).
+      db.update(payments)
+        .set({ syncStatus: status })
+        .where(or(eq(payments.id, entityId), eq(payments.receiptId, entityId)))
+        .run();
       break;
   }
 }

@@ -88,6 +88,12 @@ export const visits = sqliteTable(
     createdById: text('created_by_id').notNull(),
     customerId: text('customer_id').notNull(),
     parentVisitId: text('parent_visit_id'),
+    /** RESCHEDULED / REASSIGNED: the visit that took its place, its date and its seller. */
+    replacedById: text('replaced_by_id'),
+    replacedByScheduledAt: text('replaced_by_scheduled_at'),
+    replacedBySellerName: text('replaced_by_seller_name'),
+    /** Local day (YYYY-MM-DD) the system planned it for; null when a person scheduled it. */
+    plannedDay: text('planned_day'),
     syncStatus: syncStatus(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -96,6 +102,23 @@ export const visits = sqliteTable(
     index('visits_scheduled_at_idx').on(table.scheduledAt),
     index('visits_customer_id_idx').on(table.customerId),
     index('visits_status_idx').on(table.status),
+  ],
+);
+
+/**
+ * Days a visit was moved away from on this device before API ADR 0059 (app ADR 0033). Nothing is
+ * written here any more: the visit left on the day tells it. Kept to show what was moved before.
+ */
+export const visitReschedules = sqliteTable(
+  'visit_reschedules',
+  {
+    visitId: text('visit_id').notNull(),
+    /** Local day it left (YYYY-MM-DD). */
+    fromDay: text('from_day').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.visitId, table.fromDay] }),
+    index('visit_reschedules_from_day_idx').on(table.fromDay),
   ],
 );
 
@@ -288,6 +311,9 @@ export const receivables = sqliteTable(
     total: real('total').notNull(),
     paidAmount: real('paid_amount').notNull().default(0),
     externalPaidAmount: real('external_paid_amount').notNull().default(0),
+    /** What the accounting system says it owes (API ADR 0068); null: not listed there yet. */
+    billingBalance: real('billing_balance'),
+    billingToRecord: real('billing_to_record').notNull().default(0),
     status: text('status').notNull(),
     syncStatus: syncStatus(),
     updatedAt: text('updated_at').notNull(),
@@ -322,6 +348,8 @@ export const payments = sqliteTable(
   'payments',
   {
     id: text('id').primaryKey(),
+    /** The collection it belongs to (API ADR 0053); older rows: their own id. */
+    receiptId: text('receipt_id'),
     receivableId: text('receivable_id').notNull(),
     customerId: text('customer_id').notNull(),
     sellerId: text('seller_id').notNull(),
@@ -361,6 +389,7 @@ export const payments = sqliteTable(
     index('payments_receivable_id_idx').on(table.receivableId),
     index('payments_visit_id_idx').on(table.visitId),
     index('payments_paid_at_idx').on(table.paidAt),
+    index('payments_receipt_id_idx').on(table.receiptId),
   ],
 );
 

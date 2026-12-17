@@ -10,3 +10,4 @@ export * from './repositories/sqlite-pending-photo.repository';
 export * from './repositories/sqlite-sync-store.repository';
 export * from './repositories/sqlite-collection.repository';
 export * from './collections-settings.store';
+export * from './customer-reach.store';

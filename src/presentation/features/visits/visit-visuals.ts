@@ -1,10 +1,12 @@
 import {
+  CalendarClock,
   CheckCircle2,
   Clock,
   HandCoins,
   PlayCircle,
   ShoppingCart,
   TrendingUp,
+  UserRoundCog,
   XCircle,
 } from 'lucide-react-native';
 import type { VisitStatus, VisitType } from '@/core/types/visit.types';
@@ -75,6 +77,18 @@ export const VISIT_STATUS_VISUALS: Readonly<Record<VisitStatus, VisitStatusVisua
   CANCELLED: {
     label: es.visits.statuses.CANCELLED,
     icon: XCircle,
+    token: 'statusCancelled',
+    badgeVariant: 'default',
+  },
+  RESCHEDULED: {
+    label: es.visits.statuses.RESCHEDULED,
+    icon: CalendarClock,
+    token: 'statusCancelled',
+    badgeVariant: 'default',
+  },
+  REASSIGNED: {
+    label: es.visits.statuses.REASSIGNED,
+    icon: UserRoundCog,
     token: 'statusCancelled',
     badgeVariant: 'default',
   },

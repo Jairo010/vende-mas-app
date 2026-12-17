@@ -56,6 +56,14 @@ export class VisitMapper {
       createdById: dto.createdById,
       customerId: dto.customerId,
       parentVisitId: dto.parentVisitId,
+      replacedBy: dto.replacedBy
+        ? {
+            id: dto.replacedBy.id,
+            scheduledAt: dto.replacedBy.scheduledAt,
+            sellerName: dto.replacedBy.sellerName,
+          }
+        : null,
+      plannedDay: dto.routeDate ?? dto.collection?.date ?? null,
       customer: dto.customer
         ? {
             id: dto.customer.id,

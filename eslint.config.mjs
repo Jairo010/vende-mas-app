@@ -60,8 +60,29 @@ export default tseslint.config(
           message: 'Hardcoded color: use a theme class or useThemeColors() (src/theme/palette.ts).',
         },
         {
-          selector: 'TemplateElement[value.raw=/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6})\\b|\\b(?:rgba?|hsla?)\\(/]',
+          selector:
+            'TemplateElement[value.raw=/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6})\\b|\\b(?:rgba?|hsla?)\\(/]',
           message: 'Hardcoded color: use a theme class or useThemeColors() (src/theme/palette.ts).',
+        },
+      ],
+    },
+  },
+  {
+    // A quick second tap must not open a screen twice (app ADR 0029): screens use useAppRouter.
+    files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    ignores: ['app/_layout.tsx', 'app/(app)/_layout.tsx', 'src/shared/hooks/use-app-router.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'expo-router',
+              importNames: ['useRouter', 'router'],
+              message:
+                'Use useAppRouter (src/shared/hooks/use-app-router.ts): it ignores double taps.',
+            },
+          ],
         },
       ],
     },

@@ -29,6 +29,10 @@ export const API_ENDPOINTS = {
   customers: {
     lookup: '/api/v1/customers/lookup',
   },
+  visits: {
+    /** Read only, for the results of past days: visits themselves come with the sync. */
+    calendar: '/api/v1/visits/calendar',
+  },
   routes: {
     optimize: '/api/v1/routes/optimize',
   },

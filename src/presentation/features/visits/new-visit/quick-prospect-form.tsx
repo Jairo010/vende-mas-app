@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CircleCheck, Crosshair } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCurrentLocation } from '@/application/hooks/device/use-current-location';
+import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 import {
   quickProspectSchema,
   type QuickProspectFormData,
@@ -37,6 +38,7 @@ export function QuickProspectForm({ initialValue, onSubmit, onCancel }: QuickPro
   const f = es.newVisit.prospectFields;
   const [location, setLocation] = useState<GeoPoint | null>(initialValue?.location ?? null);
   const { capture, isCapturing } = useCurrentLocation();
+  const allowedTo = usePermissionGate();
   const { canSeeLocationTracking } = useAuthSession();
 
   const {
@@ -55,6 +57,7 @@ export function QuickProspectForm({ initialValue, onSubmit, onCancel }: QuickPro
   });
 
   const captureLocation = async () => {
+    if (!(await allowedTo('location', 'storeLocation'))) return;
     const reading = await capture();
     if (reading.ok) setLocation(reading.point);
     else notify.warning(es.visits.gps.failures[reading.reason]);

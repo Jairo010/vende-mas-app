@@ -1,8 +1,7 @@
 import { Text, View } from 'react-native';
-import { CloudUpload, HandCoins } from 'lucide-react-native';
+import { CloudUpload } from 'lucide-react-native';
 import type { ReceivableEntity } from '@/core/entities/receivable.entity';
 import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { es } from '@/shared/i18n/es';
 import { formatDate } from '@/shared/utils/date';
@@ -13,11 +12,13 @@ import { InstallmentList } from './installment-list';
 export interface ReceivableCardProps {
   receivable: ReceivableEntity;
   overdue: number;
-  onCollect?: (receivable: ReceivableEntity) => void;
 }
 
-/** One document the customer owes: number, plan, balance, overdue and its installments. */
-export function ReceivableCard({ receivable, overdue, onCollect }: ReceivableCardProps) {
+/**
+ * One document the customer owes: number, plan, balance, overdue and its installments. Money is
+ * collected from the customer, not from a document (app ADR 0033).
+ */
+export function ReceivableCard({ receivable, overdue }: ReceivableCardProps) {
   const colors = useThemeColors();
 
   return (
@@ -37,6 +38,13 @@ export function ReceivableCard({ receivable, overdue, onCollect }: ReceivableCar
           <Text className="text-lg font-bold text-foreground">
             {formatCurrency(receivable.balance)}
           </Text>
+          {receivable.billing && receivable.billing.balance !== receivable.balance ? (
+            <Text className="text-xs text-warning">
+              {es.collections.billingDifference.inBilling(
+                formatCurrency(receivable.billing.balance),
+              )}
+            </Text>
+          ) : null}
           {overdue > 0 ? (
             <Badge
               size="sm"
@@ -55,18 +63,6 @@ export function ReceivableCard({ receivable, overdue, onCollect }: ReceivableCar
       ) : null}
 
       <InstallmentList installments={receivable.installments} />
-
-      {onCollect && receivable.isOpen() ? (
-        <Button
-          testID={`receivable-collect-${receivable.id}`}
-          variant="secondary"
-          size="sm"
-          leftIcon={<HandCoins size={14} color={colors.secondaryForeground} />}
-          onPress={() => onCollect(receivable)}
-        >
-          {es.collections.register}
-        </Button>
-      ) : null}
     </Card>
   );
 }

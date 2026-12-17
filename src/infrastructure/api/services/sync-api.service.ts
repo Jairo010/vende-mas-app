@@ -65,7 +65,7 @@ export class SyncApiService implements ISyncRemotePort {
 
   public async pull(cursor: string | null): Promise<SyncChangeSet> {
     const response = await this.client.get<unknown>(API_ENDPOINTS.sync.pull, {
-      params: cursor ? { cursor } : undefined,
+      params: { allCustomers: true, ...(cursor && { cursor }) },
     });
     const data = unwrapApiData<SyncPullResponseDto>(response.data);
 
@@ -92,6 +92,7 @@ export class SyncApiService implements ISyncRemotePort {
       removedCustomerProductIds: (data.customerProducts ?? [])
         .filter((row) => !row.isActive)
         .map((row) => row.id),
+      customerReach: data.customerReach ?? null,
       settings: CollectionMapper.toSettings(data.settings),
       company: CompanyMapper.toProfile(data.company),
     };

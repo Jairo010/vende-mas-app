@@ -35,6 +35,10 @@ export class CollectionRowMapper {
       total: row.total,
       paidAmount: row.paidAmount,
       externalPaidAmount: row.externalPaidAmount,
+      billing:
+        row.billingBalance === null
+          ? null
+          : { balance: row.billingBalance, toRecord: row.billingToRecord },
       status: row.status as ReceivableStatus,
       installments: installments.map((installment) => ({
         id: installment.id,
@@ -63,6 +67,8 @@ export class CollectionRowMapper {
       total: entity.total,
       paidAmount: entity.paidAmount,
       externalPaidAmount: entity.externalPaidAmount,
+      billingBalance: entity.billing?.balance ?? null,
+      billingToRecord: entity.billing?.toRecord ?? 0,
       status: entity.status,
       updatedAt: entity.updatedAt,
     };
@@ -82,6 +88,7 @@ export class CollectionRowMapper {
   ): PaymentEntity {
     return PaymentEntity.create({
       id: row.id,
+      receiptId: row.receiptId ?? row.id,
       receivableId: row.receivableId,
       customerId: row.customerId,
       customerName,
@@ -107,6 +114,7 @@ export class CollectionRowMapper {
   static toPaymentColumns(entity: PaymentEntity, createdAt: string): PaymentInsert {
     return {
       id: entity.id,
+      receiptId: entity.receiptId,
       receivableId: entity.receivableId,
       customerId: entity.customerId,
       sellerId: entity.sellerId,

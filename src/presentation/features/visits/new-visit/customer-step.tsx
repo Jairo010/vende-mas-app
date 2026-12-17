@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Search, UserPlus } from 'lucide-react-native';
+import { useCanManageCustomer } from '@/application/hooks/customers/use-can-manage-customer';
 import { useCustomers } from '@/application/hooks/customers/use-customers';
 import type { CustomerEntity } from '@/core/entities/customer.entity';
 import { VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER, type VisitType } from '@/core/types/visit.types';
@@ -9,7 +10,9 @@ import { Avatar } from '@/presentation/components/ui/avatar';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { Input } from '@/presentation/components/ui/input';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import {
   CustomerLookupCard,
   looksLikeIdentification,
@@ -115,6 +118,9 @@ export function CustomerStep({
   const [prospectDraft, setProspectDraft] = useState<QuickProspect | null>(null);
   const debouncedSearch = useDebouncedValue(search);
   const onlyActive = VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER.includes(visitType);
+  const isAttended = useCanManageCustomer(
+    selection?.kind === 'existing' ? selection.customer : null,
+  );
   const { customers, isLoading } = useCustomers({ search: debouncedSearch, limit: SEARCH_LIMIT });
 
   if (selection) {
@@ -123,6 +129,7 @@ export function CustomerStep({
         {!isSelectionAllowed(visitType, selection) ? (
           <AlertBanner variant="warning" message={es.newVisit.prospectNeedsOpportunity} />
         ) : null}
+        {isAttended ? null : <AlertBanner variant="warning" message={es.newVisit.otherSeller} />}
         <SelectedCustomer
           selection={selection}
           onChange={
@@ -189,19 +196,23 @@ export function CustomerStep({
       ) : null}
 
       <Card className="overflow-hidden p-0">
-        {customers.length === 0 && !isLoading ? (
+        {isLoading ? (
+          <ListSkeleton rows={5} leading />
+        ) : customers.length === 0 ? (
           <Text className="p-4 text-center text-sm text-muted-foreground">
             {es.newVisit.noCustomers}
           </Text>
         ) : (
-          customers.map((customer, index) => (
-            <View key={customer.id} className={index > 0 ? 'border-t border-border' : ''}>
-              <CustomerListItem
-                customer={customer}
-                onPress={(picked) => onChange({ kind: 'existing', customer: picked })}
-              />
-            </View>
-          ))
+          <FadeInView>
+            {customers.map((customer, index) => (
+              <View key={customer.id} className={index > 0 ? 'border-t border-border' : ''}>
+                <CustomerListItem
+                  customer={customer}
+                  onPress={(picked) => onChange({ kind: 'existing', customer: picked })}
+                />
+              </View>
+            ))}
+          </FadeInView>
         )}
       </Card>
     </View>

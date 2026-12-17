@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Crosshair, MapPin, Navigation } from 'lucide-react-native';
 import { useCurrentLocation } from '@/application/hooks/device/use-current-location';
+import { usePermissionGate } from '@/presentation/features/permissions/use-permission-gate';
 import { useSetCustomerLocation } from '@/application/hooks/customers/use-set-customer-location';
 import type { CustomerEntity } from '@/core/entities/customer.entity';
 import type { GeoPoint } from '@/core/types/geo.types';
@@ -20,6 +21,8 @@ const t = es.customers.location;
 
 export interface CustomerLocationCardProps {
   customer: CustomerEntity;
+  /** Only who takes care of the customer registers it (API ADR 0065). */
+  canEdit?: boolean;
   onOpenMap: () => void;
 }
 
@@ -28,14 +31,20 @@ export interface CustomerLocationCardProps {
  * phone's GPS, or replaces the one it had after confirming. The reading is shown before saving,
  * with a warning when it is not precise.
  */
-export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCardProps) {
+export function CustomerLocationCard({
+  customer,
+  canEdit = true,
+  onOpenMap,
+}: CustomerLocationCardProps) {
   const colors = useThemeColors();
   const { capture, isCapturing } = useCurrentLocation();
+  const allowedTo = usePermissionGate();
   const { setLocation, isPending } = useSetCustomerLocation();
   const [reading, setReading] = useState<GeoPoint | null>(null);
   const hasLocation = customer.hasLocation();
 
   const read = async () => {
+    if (!(await allowedTo('location', 'storeLocation'))) return;
     const result = await capture();
     if (!result.ok) {
       notify.error(t.failures[result.reason]);
@@ -65,7 +74,13 @@ export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCa
         <View className="ml-2 flex-1">
           <Text className="text-base font-semibold text-foreground">{t.title}</Text>
           <Text className="text-xs text-muted-foreground">
-            {hasLocation ? t.registered : t.missing}
+            {canEdit
+              ? hasLocation
+                ? t.registered
+                : t.missing
+              : hasLocation
+                ? t.registeredByOther
+                : t.missingByOther}
           </Text>
         </View>
       </View>
@@ -82,22 +97,24 @@ export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCa
             {t.openMap}
           </Button>
         ) : null}
-        <Button
-          testID="customer-location-capture"
-          variant={hasLocation ? 'secondary' : 'default'}
-          size="sm"
-          className="flex-1"
-          isLoading={isCapturing}
-          leftIcon={
-            <Crosshair
-              size={16}
-              color={hasLocation ? colors.secondaryForeground : colors.primaryForeground}
-            />
-          }
-          onPress={() => void read()}
-        >
-          {isCapturing ? es.visits.gps.capturing : hasLocation ? t.update : t.register}
-        </Button>
+        {canEdit ? (
+          <Button
+            testID="customer-location-capture"
+            variant={hasLocation ? 'secondary' : 'default'}
+            size="sm"
+            className="flex-1"
+            isLoading={isCapturing}
+            leftIcon={
+              <Crosshair
+                size={16}
+                color={hasLocation ? colors.secondaryForeground : colors.primaryForeground}
+              />
+            }
+            onPress={() => void read()}
+          >
+            {isCapturing ? es.visits.gps.capturing : hasLocation ? t.update : t.register}
+          </Button>
+        ) : null}
       </View>
 
       <BottomSheet

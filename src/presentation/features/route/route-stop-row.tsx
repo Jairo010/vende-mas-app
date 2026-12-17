@@ -1,9 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
-import { Play } from 'lucide-react-native';
 import type { VisitEntity } from '@/core/entities/visit.entity';
 import type { RouteLeg } from '@/core/types/route.types';
 import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
 import { es } from '@/shared/i18n/es';
 import { postponedLabel } from '../visits/postponed-label';
 import { useThemeColors } from '@/theme';
@@ -16,22 +14,12 @@ export interface RouteStopRowProps {
   visit: VisitEntity;
   leg: RouteLeg;
   isNext: boolean;
+  /** Opens the task: everything the seller does starts there. */
   onPress: (visit: VisitEntity) => void;
-  /** Check-in shortcut, only for the next stop. */
-  onStart?: (visit: VisitEntity) => void;
-  isStarting?: boolean;
 }
 
 /** One stop of the route: order, customer, how long it takes to get there and its state. */
-export function RouteStopRow({
-  position,
-  visit,
-  leg,
-  isNext,
-  onPress,
-  onStart,
-  isStarting = false,
-}: RouteStopRowProps) {
+export function RouteStopRow({ position, visit, leg, isNext, onPress }: RouteStopRowProps) {
   const colors = useThemeColors();
   const type = VISIT_TYPE_VISUALS[visit.type];
   const postponed = postponedLabel(visit);
@@ -75,19 +63,6 @@ export function RouteStopRow({
           ) : null}
         </View>
       </View>
-
-      {onStart ? (
-        <Button
-          testID={`route-start-${visit.id}`}
-          size="sm"
-          className="ml-2"
-          isLoading={isStarting}
-          leftIcon={<Play size={14} color={colors.primaryForeground} />}
-          onPress={() => onStart(visit)}
-        >
-          {es.agenda.start}
-        </Button>
-      ) : null}
     </Pressable>
   );
 }

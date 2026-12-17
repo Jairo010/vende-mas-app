@@ -3,8 +3,26 @@ import type { GeoPoint } from './geo.types';
 export const VISIT_TYPES = ['OPPORTUNITY', 'ORDER', 'COLLECTION'] as const;
 export type VisitType = (typeof VISIT_TYPES)[number];
 
-export const VISIT_STATUSES = ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
+export const VISIT_STATUSES = [
+  'SCHEDULED',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'CANCELLED',
+  'RESCHEDULED',
+  'REASSIGNED',
+] as const;
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
+
+/** Another visit took its place: history of its day, never a task of it (API ADR 0059). */
+export const REPLACED_VISIT_STATUSES: readonly VisitStatus[] = ['RESCHEDULED', 'REASSIGNED'];
+export const isReplacedStatus = (status: VisitStatus): boolean =>
+  REPLACED_VISIT_STATUSES.includes(status);
+
+/** Reason the API writes on a generated visit another one takes the place of (API ADR 0060). */
+export const MERGED_ON_SCHEDULE_NOTE = 'Unida a una visita agendada';
+
+/** Furthest a visit is moved from today (API ADR 0059). */
+export const MAX_RESCHEDULE_MONTHS = 1;
 
 export const VISIT_OUTCOMES = [
   'INTERESTED',
@@ -18,6 +36,18 @@ export const VISIT_OUTCOMES = [
   'NOT_COLLECTED',
 ] as const;
 export type VisitOutcome = (typeof VISIT_OUTCOMES)[number];
+
+/** What a visit achieved, as the server classifies it (API ADR 0036). */
+export type VisitResult = 'SUCCESS' | 'FAILED' | 'FOLLOW_UP' | 'PENDING' | 'EXCLUDED';
+
+/** A visit reduced to what the percentages of its day need. */
+export interface VisitResultItem {
+  type: VisitType;
+  status: VisitStatus;
+  /** ISO instant. */
+  scheduledAt: string;
+  result: VisitResult;
+}
 
 /** Outcomes that make sense for each kind of visit (same rule as the API). */
 export const OUTCOMES_BY_TYPE: Readonly<Record<VisitType, readonly VisitOutcome[]>> = {
@@ -63,9 +93,12 @@ export const FAILURE_REASONS_BY_OUTCOME: Readonly<
   NOT_COLLECTED: [...ATTENTION_REASONS, ...COLLECTION_REASONS, 'NOT_INTERESTED', 'OTHER'],
 };
 
+/**
+ * Why the seller cancels a visit (app ADR 0032): anything that happened at the store is the result
+ * of a visit, not a cancellation. The API still takes the longer list, for older apps and the CRM.
+ */
 export const CANCELLATION_FAILURE_REASONS: readonly VisitFailureReason[] = [
-  ...ATTENTION_REASONS,
-  ...CANCELLATION_REASONS,
+  'NO_TIME_ON_ROUTE',
   'OTHER',
 ];
 
@@ -87,6 +120,9 @@ export const CUSTOMER_LOST_REASONS = [
   'OTHER',
 ] as const;
 export type CustomerLostReason = (typeof CUSTOMER_LOST_REASONS)[number];
+
+/** What the server writes on the pending sales visits of a customer who leaves (API ADR 0038). */
+export const CUSTOMER_LOST_NOTE = 'El cliente ya no está interesado';
 
 /** Fewest characters (without surrounding spaces) of the detail. */
 export const MIN_LOST_DETAIL_LENGTH = 5;
@@ -173,8 +209,8 @@ export interface RescheduleVisitInput {
 }
 
 export interface PostponeVisitInput {
-  /** Why the seller must come back. */
-  notes: string;
+  /** Why the seller must come back: required once started, optional before. */
+  notes?: string;
   /** ISO instant the customer mentioned, if any: only a reminder. */
   returnAt?: string;
 }
@@ -184,3 +220,6 @@ export interface CancelVisitInput {
   /** The notes of the cancellation: what happened, in words. */
   reason: string;
 }
+
+/** The seller removes the customer from a pending visit (API ADR 0055). */
+export type RemoveCustomerInput = CustomerLoss;

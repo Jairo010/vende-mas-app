@@ -121,23 +121,74 @@ export const es = {
     start: 'Iniciar',
     inProgressBanner: 'Visita en curso',
     resume: 'Continuar',
-    optimalRoute: 'Ver ruta óptima',
-    groups: {
+    optimalRoute: 'Ruta óptima',
+    sections: {
       OPPORTUNITY: 'Oportunidades',
       ORDER: 'Ventas',
       COLLECTION: 'Cobros',
     },
-    groupProgress: (done: number, total: number) => `${done} de ${total} hechas`,
+    doneSection: 'Hechas',
+    rescheduledSection: 'Reprogramadas',
+    reassignedSection: 'Reasignadas',
+    doneHint: 'Ya no se abren aquí: las ves en Terminadas.',
+    viewDone: (total: number) => `Terminadas (${total})`,
+    allDone: 'No te queda nada pendiente este día',
+    done: {
+      title: 'Tareas terminadas',
+      empty: 'Ninguna tarea terminada este día',
+      previousDay: 'Día anterior',
+      nextDay: 'Día siguiente',
+    },
     dayProgressTitle: 'Avance del día',
     dayProgress: (done: number, total: number) => `${done} de ${total} visitas`,
-    previousWeek: 'Semana anterior',
-    nextWeek: 'Semana siguiente',
     previousMonth: 'Mes anterior',
     nextMonth: 'Mes siguiente',
-    showMonth: 'Ver el mes completo',
-    showWeek: 'Ver solo la semana',
-    expandGroup: 'Mostrar visitas',
-    collapseGroup: 'Ocultar visitas',
+    viewTodayTasks: (total: number) =>
+      total > 0 ? `Ver todas las tareas de hoy (${total})` : 'Ver las tareas de hoy',
+    dayCard: {
+      /** Same letters as the web CRM agenda. */
+      letters: { ORDER: 'V', COLLECTION: 'C', OPPORTUNITY: 'P' },
+      names: { ORDER: 'Venta', COLLECTION: 'Cobro', OPPORTUNITY: 'Prospecto' },
+      today: 'Hoy',
+      noTasks: 'Sin tareas',
+      tasks: (total: number) => (total === 1 ? '1 tarea' : `${total} tareas`),
+      pending: (total: number) => (total === 1 ? '1 pendiente' : `${total} pendientes`),
+      compliance: (percent: number) => `${percent}% cumplido`,
+      success: (percent: number) => `${percent}% éxito`,
+      failed: (percent: number) => `${percent}% falla`,
+    },
+    /** Under the home calendar: the day pressed, when it is not today (app ADR 0028). */
+    dayPanel: {
+      pastTitle: 'Resumen del día',
+      futureTitle: 'Tareas del día',
+      viewSummary: 'Ver resumen',
+      viewTasks: (total: number) => (total === 1 ? 'Ver la tarea' : `Ver tareas (${total})`),
+    },
+    /** The whole month in one view (app ADR 0028). */
+    month: {
+      title: 'Mes completo',
+      open: 'Ver mes completo',
+      pendingShort: (total: number) => `${total} pend.`,
+      moreStores: (total: number) => `+${total} más`,
+      zoomIn: 'Acercar',
+      zoomOut: 'Alejar',
+      zoomLevel: { glance: 'Vista general', normal: 'Vista normal', detail: 'Con locales' },
+      totals: 'Total del mes',
+      rotateLying: 'Ver en horizontal',
+      rotateUpright: 'Ver en vertical',
+      sheet: {
+        tense: { past: 'Día pasado', today: 'Hoy', future: 'Próximo día' },
+        success: 'Éxito',
+        failed: 'Falla',
+        noResults: 'Los resultados de este día aún no llegan del servidor.',
+        progress: (done: number, total: number, percent: number) =>
+          `${done} de ${total} hechas · ${percent}% cumplido`,
+        openDay: 'Ver el día',
+        openToday: 'Ver tareas de hoy',
+        tasksTitle: (total: number) => (total === 1 ? '1 tarea' : `${total} tareas`),
+        notOnPhone: 'El detalle de las tareas de este día ya no está en el teléfono.',
+      },
+    },
   },
   route: {
     title: 'Ruta óptima',
@@ -156,9 +207,16 @@ export const es = {
     stops: 'Paradas',
     updatedAt: 'Actualizada a las',
     next: 'Siguiente',
-    emptyTitle: 'No tienes visitas pendientes hoy',
+    later: 'Más tarde',
+    routeOf: (day: string) => `Ruta del ${day}`,
+    preview:
+      'Vista previa: el orden se calcula desde donde estás ahora. Las tareas se inician el día de la ruta.',
+    doneTitle: 'Ya hechas',
+    expandMap: 'Ver el mapa completo',
+    collapseMap: 'Ver el mapa con la lista',
+    emptyTitle: 'No tienes tareas pendientes este día',
     emptyDescription:
-      'Cuando tengas visitas programadas para hoy, aquí verás el mejor orden para hacerlas.',
+      'Cuando tengas tareas programadas para este día, aquí verás el mejor orden para hacerlas.',
     errorTitle: 'No se pudo calcular la ruta',
     retry: 'Reintentar',
     unlocatedTitle: 'Sin ubicación',
@@ -185,6 +243,8 @@ export const es = {
       IN_PROGRESS: 'En curso',
       COMPLETED: 'Completada',
       CANCELLED: 'Cancelada',
+      RESCHEDULED: 'Reprogramada',
+      REASSIGNED: 'Reasignada',
     },
     outcomes: {
       INTERESTED: 'Interesado',
@@ -247,7 +307,8 @@ export const es = {
       finish: 'Finalizar visita',
       reschedule: 'Reprogramar',
       cancel: 'Cancelar visita',
-      postpone: 'Cliente ocupado: volver más tarde',
+      removeCustomer: 'Eliminar cliente',
+      later: 'Visitar más tarde',
       scheduleNext: 'Agendar próxima visita',
       takeOrder: 'Armar venta',
       completeBilling: 'Completar datos de facturación',
@@ -335,7 +396,25 @@ export const es = {
       detailRequired: 'Escribe el detalle (mínimo 5 caracteres)',
       owesNote: 'Si todavía debe, sus cobros siguen agendados.',
     },
+    remove: {
+      title: 'Eliminar cliente',
+      description:
+        'El cliente queda desactivado: sale de tu lista y de tu ruta, y se cancelan esta visita y sus otras visitas de venta pendientes. Solo tu administrador puede reactivarlo.',
+      confirm: 'Sí, eliminar cliente',
+      badge: 'Cliente desactivado',
+      bannerTitle: 'Cliente desactivado',
+      banner: 'El cliente se eliminó en esta visita: ya no se le agendan visitas.',
+      reason: (detail: string) => `Motivo: ${detail}`,
+    },
     reschedule: {
+      movedTo: (day: string) => `Reprogramada · ${day}`,
+      handedTo: (seller: string) => `Reasignada · ${seller}`,
+      movedBanner: (day: string) => `Esta visita pasó al ${day}.`,
+      handedBanner: (seller: string) => `Esta visita ahora la hace ${seller}.`,
+      anotherDay: 'otro día',
+      anotherSeller: 'otro vendedor',
+      openNew: 'Ver la visita nueva',
+      tooFar: (day: string) => `Puedes reprogramar hasta el ${day}.`,
       title: 'Reprogramar visita',
       confirm: 'Reprogramar',
       chooseDay: 'Elige el día',
@@ -355,6 +434,7 @@ export const es = {
       confirm: 'Dejar para más tarde',
       badge: 'Volver más tarde',
       badgeAt: (time: string) => `Volver más tarde · ${time}`,
+      leftForLater: 'La dejaste para más tarde: va al final de tu ruta de hoy.',
     },
     cancel: {
       title: 'Cancelar visita',
@@ -367,7 +447,9 @@ export const es = {
       started: 'Visita iniciada',
       completed: 'Visita finalizada',
       rescheduled: 'Visita reprogramada',
+      rescheduledTo: (day: string) => `Quedó para el ${day}.`,
       cancelled: 'Visita cancelada',
+      customerRemoved: 'Cliente desactivado',
       postponed: 'La visita pasó al final de tu ruta',
       scheduled: 'Visita agendada',
       lost: 'Tu administrador verá en el CRM que este cliente ya no está interesado.',
@@ -393,6 +475,8 @@ export const es = {
       'Las visitas de venta y cobro son para clientes activos. A un prospecto agéndale una visita de prospecto.',
     prospectNeedsOpportunity:
       'Este prospecto aún no es cliente. Agéndale una visita de prospecto: pasa a cliente con su primera venta.',
+    otherSeller:
+      'A este cliente lo atiende otro vendedor. Si él ya tiene una visita pendiente con este cliente, la tuya puede reemplazarla.',
     searchPlaceholder: 'Buscar cliente o prospecto...',
     noCustomers: 'No hay clientes que coincidan.',
     newProspect: 'Nuevo prospecto',
@@ -429,6 +513,21 @@ export const es = {
     nextWeek: 'Siguiente semana',
     pickDate: 'Elegir fecha',
     quickDate: (label: string, day: string) => `${label} · ${day}`,
+    /** The customer already has an active visit (API ADR 0060). */
+    active: {
+      title: 'Este cliente ya tiene una tarea',
+      replaceDescription:
+        'Si continúas, la nueva visita reemplaza a la de esa semana, que queda como reprogramada.',
+      keepDescription: 'Si continúas, el cliente quedará con las dos.',
+      replaced: 'Se reemplaza',
+      kept: 'Se mantiene',
+      inProgress: 'en curso',
+      line: (type: string, when: string, seller: string | null) =>
+        [type, when, seller].filter(Boolean).join(' · '),
+      confirmReplace: 'Reemplazar y agendar',
+      confirmKeep: 'Agendar de todas formas',
+      cancel: 'No agendar',
+    },
   },
   customers: {
     title: 'Clientes',
@@ -437,6 +536,8 @@ export const es = {
       title: 'Ubicación del local',
       registered: 'Registrada. Puedes actualizarla si estás en el local.',
       missing: 'Aún no tiene ubicación. Párate en el local y regístrala.',
+      registeredByOther: 'Registrada. Solo la cambia el vendedor que atiende al cliente.',
+      missingByOther: 'Aún no tiene ubicación. La registra el vendedor que lo atiende.',
       openMap: 'Ver en el mapa',
       register: 'Registrar ubicación aquí',
       update: 'Actualizar con mi ubicación',
@@ -465,6 +566,12 @@ export const es = {
       PROSPECT: 'Prospecto',
       ACTIVE: 'Activo',
     },
+    deactivated: 'Desactivado',
+    /** Customers of another seller (API ADR 0065). */
+    otherSeller:
+      'A este cliente lo atiende otro vendedor. Puedes visitarlo y tomarle pedidos, pero no cambiar sus datos.',
+    otherSellerProspect:
+      'A este prospecto lo atiende otro vendedor. Solo él puede registrar sus datos de facturación.',
     filterAll: 'Todos',
     emptyTitle: 'Sin clientes',
     emptyDescription: 'Tus clientes y prospectos aparecerán aquí después de sincronizar.',
@@ -734,6 +841,22 @@ export const es = {
     overdue: 'Vencido',
     upToDate: 'Al día',
     noDebt: 'Sin saldo pendiente',
+    otherCollector:
+      'Esta deuda la cobra el vendedor que atiende al cliente. Tú solo puedes cobrarla durante una visita tuya.',
+    /** The accounting system has another balance (API ADR 0068). */
+    billingDifference: {
+      title: (total: number, money: (amount: number) => string) => {
+        if (Math.abs(total) < 0.005) return 'Hay facturas que no cuadran con el contable';
+        return `No cuadra con el contable: allá debe ${money(Math.abs(total))} ${total > 0 ? 'más' : 'menos'}`;
+      },
+      toRecord: (amount: string) =>
+        `${amount} ya se cobraron y aún no se registran en el contable.`,
+      mismatch: (document: string, amount: number, money: (amount: number) => string) =>
+        `Factura ${document}: descuadre de ${money(Math.abs(amount))}. En el contable debe ${amount > 0 ? 'más' : 'menos'} que aquí, sin cobros pendientes que lo expliquen.`,
+      collectThis: 'Cobra según el saldo que ves aquí.',
+      tellOffice: 'Puedes registrar el cobro, pero avisa a la oficina para que lo revise.',
+      inBilling: (amount: string) => `En el contable: ${amount}`,
+    },
     receivables: 'Documentos por cobrar',
     noReceivables: 'Este cliente no tiene saldo pendiente.',
     pendingNumber: 'Pendiente de número',
@@ -768,7 +891,7 @@ export const es = {
     },
     register: 'Registrar cobro',
     form: {
-      document: 'Documento a pagar',
+      allHint: 'Se abona a la factura más antigua; lo que sobra pasa a la siguiente.',
       amount: 'Monto',
       amountPlaceholder: '0.00',
       quickInstallment: 'Cuota',
@@ -776,7 +899,6 @@ export const es = {
       quickBalance: 'Todo',
       method: 'Forma de pago',
       reference: {
-        TRANSFER: 'N.º de transferencia',
         DEPOSIT: 'N.º de depósito',
         CHECK: 'N.º de cheque',
         CARD: 'N.º de voucher',
@@ -786,14 +908,20 @@ export const es = {
       checkDate: 'Fecha del cheque',
       checkDateHint: 'Si el cheque es posfechado, elige la fecha escrita en él.',
       photo: 'Foto del comprobante',
-      photoHint: 'Opcional: foto de la transferencia, la papeleta o el cheque.',
+      photoHint: {
+        TRANSFER: 'Obligatoria: toma la foto del comprobante o súbela de tu galería.',
+        CHECK: 'Opcional: foto del cheque.',
+      },
       takePhoto: 'Tomar foto',
       retakePhoto: 'Tomar otra',
+      pickPhoto: 'Galería',
+      photoHold: 'Toma la foto o súbela de tu galería. Para salir, cambia la forma de pago.',
       notes: 'Notas',
       notesPlaceholder: 'Observaciones del cobro',
       submit: 'Registrar cobro',
       remaining: 'Saldo después del cobro',
       preview: 'Así queda con este abono',
+      remainingDebt: 'Deuda después del cobro',
     },
     /** Balance before → payment → balance after (API ADR 0044). */
     balances: {
@@ -812,6 +940,9 @@ export const es = {
       pendingTitle: 'Cuotas por pagar',
       dueOn: (date: string) => `Vence el ${date}`,
       allPaid: 'Esta factura quedó pagada.',
+      /** One collection across several documents (API ADR 0053). */
+      documents: (count: number) => `${count} documentos`,
+      byDocument: 'Por documento',
     },
     registered: 'Cobro registrado',
     paymentsOfVisit: 'Cobros de esta visita',
@@ -827,23 +958,11 @@ export const es = {
     total: 'Total cobrado',
     byMethod: 'Por forma de pago',
     count: 'cobros',
-    shareReceipt: 'Enviar recibo por WhatsApp',
     receipt: {
       title: 'RECIBO DE COBRO',
       customer: 'Cliente',
       document: 'Documento',
-      amount: 'Monto',
-      method: 'Forma de pago',
       reference: 'Referencia',
-      date: 'Fecha',
-      installments: 'Cuotas pagadas',
-      balance: 'Saldo pendiente',
-      balanceBefore: 'Saldo anterior',
-      paid: 'Abono',
-      balanceAfter: 'Saldo actual',
-      customerDebt: 'Deuda total',
-      pending: 'Por pagar',
-      footer: 'Gracias por su pago.',
     },
     overdueBlock: {
       title: 'Cliente con saldo vencido',
@@ -854,12 +973,12 @@ export const es = {
       amountInvalid: 'Monto no válido (máximo 2 decimales)',
       amountAboveBalance: 'El monto supera el saldo pendiente',
       referenceRequired: {
-        TRANSFER: 'Ingresa el número de transferencia',
         DEPOSIT: 'Ingresa el número de depósito',
         CHECK: 'Ingresa el número de cheque',
         CARD: 'Ingresa el número de voucher',
       },
       bankRequired: 'Ingresa el banco',
+      photoRequired: 'Falta la foto de la transferencia',
       tooLong: 'Texto demasiado largo',
     },
   },
@@ -945,6 +1064,8 @@ export const es = {
     themeDark: 'Oscuro',
     themeSystem: 'Sistema',
     session: 'Sesión',
+    doneTasks: 'Tareas terminadas',
+    doneTasksDescription: 'Lo que ya hiciste, día por día',
     logout: 'Cerrar sesión',
     logoutTitle: 'Cerrar sesión',
     logoutMessage: '¿Seguro que deseas salir de tu cuenta?',
@@ -953,6 +1074,54 @@ export const es = {
     version: 'Versión',
     collections: 'Mis cobros',
     collectionsDescription: 'Lo cobrado hoy, por forma de pago',
+  },
+  datePresets: {
+    today: 'Hoy',
+    tomorrow: 'Mañana',
+    inThreeDays: 'En 3 días',
+    inOneWeek: 'En 1 semana',
+    inFifteenDays: 'En 15 días',
+  },
+  permissions: {
+    onboarding: {
+      title: 'Antes de empezar',
+      description:
+        'Para trabajar en la calle la app necesita estos permisos del teléfono. Te los pedirá ahora, uno por uno.',
+      continue: 'Continuar',
+    },
+    items: {
+      location: {
+        title: 'Ubicación',
+        description:
+          'Registra el inicio y el fin de cada visita, la ubicación de los locales y tu ruta del día.',
+      },
+      camera: {
+        title: 'Cámara',
+        description: 'Fotos del local y de los comprobantes de pago.',
+      },
+    },
+    requiredTitle: {
+      location: 'Activa la ubicación',
+      camera: 'Activa la cámara',
+    },
+    names: {
+      location: 'la ubicación',
+      camera: 'la cámara',
+    },
+    actions: {
+      startVisit: 'iniciar la visita',
+      finishVisit: 'terminar la visita',
+      storeLocation: 'guardar la ubicación del local',
+      route: 'ver la ruta óptima',
+      photo: 'tomar la foto',
+    },
+    deniedMessage: (action: string, name: string) =>
+      `Para ${action} necesitas permitir que la app use ${name}.`,
+    blockedMessage: (action: string, name: string) =>
+      `Para ${action} necesitas permitir que la app use ${name}. Actívalo en los ajustes del teléfono, en Permisos.`,
+    allow: 'Permitir',
+    openSettings: 'Abrir ajustes',
+    cancel: 'Cancelar',
   },
 } as const;
 

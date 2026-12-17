@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useTeamSellers } from '@/application/hooks/team/use-team-sellers';
 import { useRouteDays } from '@/application/hooks/route/use-route-days';
+import { useActiveVisits } from '@/application/hooks/visits/use-active-visits';
 import { useScheduleVisit } from '@/application/hooks/visits/use-schedule-visit';
 import { nextWeekRouteDay, routeWeekdaysOf } from '@/application/route/route-days';
+import { useVisit } from '@/application/hooks/visits/use-visit';
+import { planActiveVisits } from '@/core/value-objects/active-visits';
 import { VISIT_TYPES, type VisitType } from '@/core/types/visit.types';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
 import { notify } from '@/presentation/components/feedback/toast';
 import { Button } from '@/presentation/components/ui/button';
 import { KeyboardDoneBar, KeyboardFormScroll } from '@/presentation/components/ui/keyboard-form';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
+import { ActiveVisitSheet } from '@/presentation/features/visits/new-visit/active-visit-sheet';
 import {
   CustomerStep,
   isSelectionAllowed,
@@ -22,8 +26,16 @@ import { ScheduleStep } from '@/presentation/features/visits/new-visit/schedule-
 import { VisitTypeStep } from '@/presentation/features/visits/new-visit/visit-type-step';
 import { WizardProgress } from '@/presentation/features/visits/new-visit/wizard-progress';
 import { es } from '@/shared/i18n/es';
-import { addDays, todayKey, toLocalTime, zonedInstant, type DateKey } from '@/shared/utils/date';
+import {
+  addDays,
+  toDateKey,
+  todayKey,
+  toLocalTime,
+  zonedInstant,
+  type DateKey,
+} from '@/shared/utils/date';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const STEP_TITLES = [
   es.newVisit.steps.type,
@@ -33,6 +45,8 @@ const STEP_TITLES = [
 const LAST_STEP = STEP_TITLES.length - 1;
 const DEFAULT_TIME = '09:00';
 const LAST_HOUR_OF_DAY = 22;
+/** This screen and the closed visit it was opened from. */
+const FOLLOW_UP_SCREENS = 2;
 
 type NewVisitParams = {
   date?: string;
@@ -64,10 +78,11 @@ function suggestedTime(date: DateKey): string {
 /**
  * New visit wizard: type → customer (search, or a prospect created on the spot) → date,
  * optional time, seller and notes. Any day will do (API ADR 0047): "Siguiente semana" takes the
- * customer's route day of next week, "Elegir fecha" any other one (app ADR 0022).
+ * customer's route day of next week, "Elegir fecha" any other one (app ADR 0022). A customer with
+ * an active visit: the seller is told what happens to it before going on (app ADR 0037).
  */
 export default function NewVisitScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const params = useLocalSearchParams<NewVisitParams>();
   const { isAdmin, isSupervisor } = useAuthSession();
   const canAssignSeller = isAdmin || isSupervisor;
@@ -89,14 +104,19 @@ export default function NewVisitScreen() {
 
   const { customer: presetCustomer } = useCustomer(params.customerId);
   const { sellers, isError: teamUnavailable } = useTeamSellers(canAssignSeller);
+  const { visit: parent } = useVisit(params.parentVisitId);
   const { scheduleVisit, isPending } = useScheduleVisit();
   const { routeDays } = useRouteDays();
+  const [confirmingActive, setConfirmingActive] = useState(false);
   const clearFollowUp = useVisitDraftStore((state) => state.clearFollowUp);
 
   const today = todayKey();
   // The next visit is another day: today is the visit just finished.
   const minDate = isFollowUp ? addDays(today, 1) : today;
   const zoneId = selection?.kind === 'existing' ? selection.customer.zoneId : null;
+  const { activeVisits } = useActiveVisits(
+    selection?.kind === 'existing' ? selection.customer.id : undefined,
+  );
   const weekdays = useMemo(() => routeWeekdaysOf(zoneId, routeDays), [zoneId, routeDays]);
   const nextWeekDate = nextWeekRouteDay(today, weekdays);
   const scheduledDate = dateChosen
@@ -106,6 +126,17 @@ export default function NewVisitScreen() {
       : date < minDate
         ? minDate
         : date;
+  // What happens to the task the customer already has that week (API ADR 0067).
+  const activePlan = useMemo(
+    () =>
+      planActiveVisits({
+        date: scheduledDate,
+        active: activeVisits,
+        parent,
+        dayOf: toDateKey,
+      }),
+    [scheduledDate, activeVisits, parent],
+  );
 
   // Follow-up / visit from a customer: preselect it once it is read from the device.
   useEffect(() => {
@@ -130,7 +161,7 @@ export default function NewVisitScreen() {
         ? type !== null && isSelectionAllowed(type, selection)
         : selection !== null;
 
-  const submit = async () => {
+  const submit = async (confirmed = false) => {
     if (!type || !selection) return;
     if (scheduledDate < minDate) {
       setScheduleError(es.newVisit.pastDayError);
@@ -142,6 +173,12 @@ export default function NewVisitScreen() {
       setScheduleError(es.newVisit.pastDateError);
       return;
     }
+
+    if (activePlan.needsConfirmation && !confirmed) {
+      setConfirmingActive(true);
+      return;
+    }
+    setConfirmingActive(false);
 
     const visit = {
       type,
@@ -176,7 +213,9 @@ export default function NewVisitScreen() {
         router.dismissTo('/(app)/(tabs)/agenda');
         return;
       }
-      router.back();
+      // After a cancelled visit: past that visit too, back to the tasks (app ADR 0035).
+      if (isFollowUp && router.canDismiss()) router.dismiss(FOLLOW_UP_SCREENS);
+      else router.back();
     } catch (error) {
       notify.error(error);
     }
@@ -258,6 +297,12 @@ export default function NewVisitScreen() {
           </View>
         </StickyFooter>
       </View>
+      <ActiveVisitSheet
+        open={confirmingActive}
+        plan={activePlan}
+        onClose={() => setConfirmingActive(false)}
+        onConfirm={() => void submit(true)}
+      />
       <KeyboardDoneBar />
     </View>
   );

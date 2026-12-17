@@ -1,19 +1,21 @@
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { usePendingOperations } from '@/application/hooks/sync/use-pending-operations';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Card } from '@/presentation/components/ui/card';
 import { SyncOperationRow } from '@/presentation/features/sync/sync-operation-row';
 import { SyncPanel } from '@/presentation/features/sync/sync-panel';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /** Sync details: state, rejected changes (retry / discard) and the queue in push order. */
 export default function SyncScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const { operations } = usePendingOperations();
   const { syncNow, isSyncing } = useSyncNow();
 
@@ -22,7 +24,7 @@ export default function SyncScreen() {
       <ScreenHeader title={es.sync.title} onBack={() => router.back()} />
       <OfflineBanner />
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPadding }}
         refreshControl={
           <RefreshControl
             refreshing={isSyncing}
@@ -47,6 +49,7 @@ export default function SyncScreen() {
           ))}
         </Card>
       </ScrollView>
+      <BottomEdge />
     </View>
   );
 }

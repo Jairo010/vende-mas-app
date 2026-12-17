@@ -1,7 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { PackageX, Pencil } from 'lucide-react-native';
 import { useOrder } from '@/application/hooks/orders/use-order';
 import { useReceivable } from '@/application/hooks/collections/use-receivable';
@@ -9,12 +8,13 @@ import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useVisit } from '@/application/hooks/visits/use-visit';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { StickyFooter } from '@/presentation/components/ui/sticky-footer';
 import { InstallmentList } from '@/presentation/features/collections/installment-list';
 import { OrderLineRow } from '@/presentation/features/orders/order-line-row';
@@ -29,6 +29,7 @@ import { formatDate, formatDateTime } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 import { formatInvoiceNumber } from '@/shared/utils/invoice-number';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /**
  * An order as stored on the device. Once synced it shows the official number and the
@@ -37,9 +38,9 @@ import { useThemeColors } from '@/theme';
  */
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
-  const insets = useSafeAreaInsets();
+  const bottomPadding = useBottomScrollPadding();
   const modules = useCompanyModules();
   const { order, isLoading } = useOrder(id);
   // The order's account receivable shares its id.
@@ -55,10 +56,7 @@ export default function OrderDetailScreen() {
       <View className="flex-1 bg-background">
         <ScreenHeader title={es.orders.detailTitle} onBack={goBack} />
         {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-28" />
-            <Skeleton className="h-56" />
-          </View>
+          <DetailSkeleton cards={[5, 3]} />
         ) : (
           <EmptyState
             icon={<PackageX size={32} color={colors.mutedForeground} />}
@@ -102,7 +100,7 @@ export default function OrderDetailScreen() {
         contentContainerStyle={{
           padding: 16,
           gap: 16,
-          paddingBottom: 32 + (editable ? 0 : insets.bottom),
+          paddingBottom: editable ? 32 : bottomPadding,
         }}
       >
         <Card className="p-4">
@@ -214,7 +212,7 @@ export default function OrderDetailScreen() {
                   onPress={() =>
                     router.push({
                       pathname: '/(app)/payment/new',
-                      params: { customerId: order.customerId, receivableId: receivable.id },
+                      params: { customerId: order.customerId },
                     })
                   }
                 >
@@ -242,7 +240,9 @@ export default function OrderDetailScreen() {
             {es.orders.edit.action}
           </Button>
         </StickyFooter>
-      ) : null}
+      ) : (
+        <BottomEdge />
+      )}
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import type {
+  BillingReading,
   Installment,
   PaymentPlanType,
   ReceivableSource,
@@ -21,6 +22,8 @@ export interface ReceivableProps {
   total: number;
   paidAmount: number;
   externalPaidAmount: number;
+  /** Absent until the accounting system lists the document (API ADR 0068). */
+  billing?: BillingReading | null;
   status: ReceivableStatus;
   installments: Installment[];
   syncStatus: LocalSyncStatus;
@@ -41,6 +44,7 @@ export class ReceivableEntity {
   public readonly total: number;
   public readonly paidAmount: number;
   public readonly externalPaidAmount: number;
+  public readonly billing: BillingReading | null;
   public readonly status: ReceivableStatus;
   public readonly installments: Installment[];
   public readonly syncStatus: LocalSyncStatus;
@@ -59,6 +63,7 @@ export class ReceivableEntity {
     this.total = props.total;
     this.paidAmount = props.paidAmount;
     this.externalPaidAmount = props.externalPaidAmount;
+    this.billing = props.billing ?? null;
     this.status = props.status;
     this.installments = [...props.installments].sort((a, b) => a.number - b.number);
     this.syncStatus = props.syncStatus;
@@ -76,6 +81,14 @@ export class ReceivableEntity {
         0,
         toCents(this.total) - toCents(this.paidAmount) - toCents(this.externalPaidAmount),
       ),
+    );
+  }
+
+  /** Difference with the accounting system that nothing explains; positive: it owes more there. */
+  public get billingMismatch(): number {
+    if (!this.billing || this.status === 'CANCELLED') return 0;
+    return fromCents(
+      toCents(this.billing.balance) - toCents(this.balance) - toCents(this.billing.toRecord),
     );
   }
 

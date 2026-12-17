@@ -12,14 +12,12 @@ export interface CalendarDayProps {
   disabled?: boolean;
   /** Colors of the marks under the number (e.g. one per visit type). */
   dots?: readonly string[];
-  /** Short weekday shown over the number (week strip). */
-  weekdayLabel?: string;
   onPress: (date: DateKey) => void;
   testID?: string;
 }
 
 /**
- * One day of a calendar (month grid or week strip): number, today / selected states and marks.
+ * One day of a month grid: number, today / selected states and marks.
  * Plain views only, so it always paints.
  */
 export function CalendarDay({
@@ -28,7 +26,6 @@ export function CalendarDay({
   isToday,
   disabled = false,
   dots = [],
-  weekdayLabel,
   onPress,
   testID,
 }: CalendarDayProps) {
@@ -61,15 +58,6 @@ export function CalendarDay({
         opacity: disabled ? 0.35 : 1,
       }}
     >
-      {weekdayLabel ? (
-        <Text
-          className={`text-[11px] font-semibold ${
-            selected ? 'text-primary-foreground' : 'text-muted-foreground'
-          }`}
-        >
-          {weekdayLabel}
-        </Text>
-      ) : null}
       <Text className={`text-sm font-bold ${textClass}`}>{Number(date.slice(8, 10))}</Text>
       <View className="mt-0.5 h-1 flex-row items-center justify-center gap-0.5">
         {marks.map((color, index) => (

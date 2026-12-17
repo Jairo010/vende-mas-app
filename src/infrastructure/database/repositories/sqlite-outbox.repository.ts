@@ -1,12 +1,19 @@
-import { asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, or, sql } from 'drizzle-orm';
 import { OrderMapper } from '@/application/mappers/order.mapper';
 import type { IOutboxPort } from '@/core/ports/sync.ports';
 import type { OutboxOperation, SyncEntityType, SyncError } from '@/core/types/sync.types';
 import { OutboxRowMapper } from '../mappers/outbox-row.mapper';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
-import { refreshEntitySyncStatus, type DbExecutor } from '../outbox-writer';
-import { orders, outbox, payments, receivableInstallments, receivables } from '../schema';
+import { refreshEntitySyncStatus, setEntitySyncStatus, type DbExecutor } from '../outbox-writer';
+import { orders, outbox, payments, receivableInstallments, receivables, visits } from '../schema';
 import { defaultRepositoryContext, type RepositoryContext } from './repository.context';
+
+/** The visit a queued reschedule created on the phone (API ADR 0059), if it did. */
+function replacementOf(row: typeof outbox.$inferSelect): string | null {
+  if (row.entityType !== 'VISIT' || row.action !== 'RESCHEDULE') return null;
+  const { newVisitId } = row.payload as { newVisitId?: unknown };
+  return typeof newVisitId === 'string' ? newVisitId : null;
+}
 
 export class SqliteOutboxRepository implements IOutboxPort {
   constructor(private readonly ctx: RepositoryContext = defaultRepositoryContext) {}
@@ -66,6 +73,8 @@ export class SqliteOutboxRepository implements IOutboxPort {
 
       tx.delete(outbox).where(eq(outbox.seq, seq)).run();
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
+      const replacement = replacementOf(row);
+      if (replacement) refreshEntitySyncStatus(tx, 'VISIT', replacement);
     });
   }
 
@@ -83,6 +92,9 @@ export class SqliteOutboxRepository implements IOutboxPort {
         .where(eq(outbox.seq, seq))
         .run();
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
+      // The server does not know the new visit either: the seller sees it on the one they open.
+      const replacement = replacementOf(row);
+      if (replacement) setEntitySyncStatus(tx, 'VISIT', replacement, 'REJECTED');
     });
   }
 
@@ -108,6 +120,8 @@ export class SqliteOutboxRepository implements IOutboxPort {
         .where(eq(outbox.seq, seq))
         .run();
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
+      const replacement = replacementOf(row);
+      if (replacement) setEntitySyncStatus(tx, 'VISIT', replacement, 'PENDING');
     });
   }
 
@@ -117,12 +131,58 @@ export class SqliteOutboxRepository implements IOutboxPort {
       if (!row) return;
       tx.delete(outbox).where(eq(outbox.seq, seq)).run();
       if (row.entityType === 'PAYMENT' && row.action === 'CREATE') {
-        // The server never accepted it: give the money back to the installments.
-        SqliteOutboxRepository.revertPayment(tx, row.entityId);
+        // The server never accepted it: give the money back to the installments, on every
+        // document the collection paid (API ADR 0053).
+        const queued = tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(or(eq(payments.id, row.entityId), eq(payments.receiptId, row.entityId)))
+          .all();
+        for (const payment of queued) SqliteOutboxRepository.revertPayment(tx, payment.id);
         return;
+      }
+      const replacement = replacementOf(row);
+      if (replacement) SqliteOutboxRepository.revertReplacement(tx, row.entityId, replacement);
+      if (row.entityType === 'VISIT' && row.action === 'SCHEDULE') {
+        SqliteOutboxRepository.restoreReplaced(tx, row.entityId);
       }
       refreshEntitySyncStatus(tx, row.entityType as SyncEntityType, row.entityId);
     });
+  }
+
+  /**
+   * The server never moved the visit: the one that took its place goes away, with whatever was
+   * queued for it (moved again included), and the old one is pending on its day once more. If the
+   * server changed it meanwhile (the office moved it), what the server says stays.
+   */
+  private static revertReplacement(tx: DbExecutor, visitId: string, newVisitId: string): void {
+    const queued = tx.select().from(outbox).where(eq(outbox.entityId, newVisitId)).all();
+    for (const row of queued) {
+      const next = replacementOf(row);
+      if (next) SqliteOutboxRepository.revertReplacement(tx, newVisitId, next);
+      tx.delete(outbox).where(eq(outbox.seq, row.seq)).run();
+    }
+    tx.delete(visits).where(eq(visits.id, newVisitId)).run();
+    SqliteOutboxRepository.restoreReplaced(tx, newVisitId, visitId);
+  }
+
+  /** The visits this one took the place of, or only one of them, are pending once more. */
+  private static restoreReplaced(tx: DbExecutor, newVisitId: string, visitId?: string): void {
+    tx.update(visits)
+      .set({
+        status: 'SCHEDULED',
+        cancellationReason: null,
+        replacedById: null,
+        replacedByScheduledAt: null,
+        replacedBySellerName: null,
+      })
+      .where(
+        and(
+          eq(visits.replacedById, newVisitId),
+          visitId === undefined ? undefined : eq(visits.id, visitId),
+        ),
+      )
+      .run();
   }
 
   private static revertPayment(tx: DbExecutor, paymentId: string): void {
@@ -161,6 +221,9 @@ export class SqliteOutboxRepository implements IOutboxPort {
             Math.max(0, toCents(receivable.paidAmount) - toCents(payment.amount)),
           ),
           status: receivable.status === 'PAID' ? 'OPEN' : receivable.status,
+          billingToRecord: fromCents(
+            Math.max(0, toCents(receivable.billingToRecord) - toCents(payment.amount)),
+          ),
         })
         .where(eq(receivables.id, receivable.id))
         .run();

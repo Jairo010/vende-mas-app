@@ -23,6 +23,8 @@ export interface ReceivableResponseDto {
   paidAmount: number;
   externalPaidAmount: number;
   balance: number;
+  /** Absent on servers older than API ADR 0068. */
+  billing?: { balance: number; toRecord: number; mismatch: number } | null;
   status: string;
   installments: ReceivableInstallmentDto[];
   createdAt: string;
@@ -47,6 +49,8 @@ export interface PaymentBalancesDto {
 
 export interface CollectionPaymentResponseDto {
   id: string;
+  /** Absent on servers older than API ADR 0053: the payment is its own collection. */
+  receiptId?: string;
   receivableId: string;
   customerId: string;
   sellerId: string;
@@ -67,10 +71,23 @@ export interface CollectionPaymentResponseDto {
   updatedAt: string;
 }
 
-/** `POST /collections/payments` (sync: PAYMENT CREATE). */
-export interface RegisterPaymentRequestDto {
+/** One document's share of a collection the phone split (API ADR 0053). */
+export interface RegisterPaymentPartDto {
   id: string;
   receivableId: string;
+  amount: number;
+}
+
+/**
+ * `POST /collections/payments` (sync: PAYMENT CREATE). One document (`receivableId`, `id` = the
+ * payment) or the customer's debt (`customerId`, `id` = `receiptId`, with the split in `parts`).
+ */
+export interface RegisterPaymentRequestDto {
+  id: string;
+  receivableId?: string;
+  customerId?: string;
+  receiptId?: string;
+  parts?: RegisterPaymentPartDto[];
   amount: number;
   method: string;
   reference?: string;

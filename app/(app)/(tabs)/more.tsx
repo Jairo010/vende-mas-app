@@ -1,8 +1,7 @@
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
-import { HandCoins, LogOut, Store } from 'lucide-react-native';
+import { HandCoins, ListChecks, LogOut, Store } from 'lucide-react-native';
 import { useAuthSession } from '@/application/hooks/auth/use-auth-session';
 import { useLogout } from '@/application/hooks/auth/use-logout';
 import { useWorkingBranch } from '@/application/hooks/auth/use-working-branch';
@@ -18,10 +17,11 @@ import { ThemeSelector } from '@/presentation/features/settings/theme-selector';
 import { SyncPanel } from '@/presentation/features/sync/sync-panel';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 /** Profile (company and branch), appearance (theme), sync status and session. */
 export default function MoreScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const modules = useCompanyModules();
   const { user } = useAuthSession();
@@ -85,6 +85,20 @@ export default function MoreScreen() {
         <Card className="p-4">
           <Text className="mb-3 text-base font-semibold text-foreground">{es.more.appearance}</Text>
           <ThemeSelector />
+        </Card>
+
+        <Card className="overflow-hidden p-0">
+          <ListItem
+            testID="more-done-tasks"
+            title={es.more.doneTasks}
+            subtitle={es.more.doneTasksDescription}
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
+                <ListChecks size={18} color={colors.foreground} />
+              </View>
+            }
+            onPress={() => router.push('/(app)/history')}
+          />
         </Card>
 
         {modules.has('COLLECTIONS') ? (

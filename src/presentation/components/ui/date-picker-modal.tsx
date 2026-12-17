@@ -6,12 +6,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from './button';
 import { ModalBottomInset } from './modal-bottom-inset';
 import { formatMonthTitle, MonthGrid } from './month-grid';
+import { es } from '@/shared/i18n/es';
 import { useThemeColorWithAlpha, useThemeColors } from '@/theme';
 
 export interface DatePickerModalProps {
   visible: boolean;
   initialDate?: string | null;
   minDate?: string | null;
+  /** Last day that can be picked. */
+  maxDate?: string | null;
   /** Days that can be picked; the others stay visible but disabled (e.g. off the route). */
   isDateEnabled?: (date: string) => boolean;
   title?: string;
@@ -26,10 +29,26 @@ const formatToIso = (d: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+/** One tap to the days a visit is usually moved to. */
+const QUICK_PRESETS = [
+  { testID: 'date-preset-today', days: 0, label: es.datePresets.today },
+  { testID: 'date-preset-tomorrow', days: 1, label: es.datePresets.tomorrow },
+  { testID: 'date-preset-3days', days: 3, label: es.datePresets.inThreeDays },
+  { testID: 'date-preset-nextweek', days: 7, label: es.datePresets.inOneWeek },
+  { testID: 'date-preset-15days', days: 15, label: es.datePresets.inFifteenDays },
+] as const;
+
+const presetDate = (offsetDays: number): string => {
+  const target = new Date();
+  target.setDate(target.getDate() + offsetDays);
+  return formatToIso(target);
+};
+
 export function DatePickerModal({
   visible,
   initialDate,
   minDate,
+  maxDate,
   isDateEnabled,
   title = 'Seleccionar Fecha',
   onConfirm,
@@ -101,17 +120,18 @@ export function DatePickerModal({
   // Quick preset handlers
   const handleQuickPreset = (offsetDays: number) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const target = new Date();
-    target.setDate(target.getDate() + offsetDays);
-    const iso = formatToIso(target);
+    const iso = presetDate(offsetDays);
+    const [year, month] = iso.split('-').map(Number);
     setSelectedDate(iso);
-    setViewYear(target.getFullYear());
-    setViewMonth(target.getMonth());
+    setViewYear(year);
+    setViewMonth(month - 1);
   };
 
   const viewMonthKey = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
   const isDayDisabled = (date: string) =>
-    (minDate ? date < minDate : false) || (isDateEnabled ? !isDateEnabled(date) : false);
+    (minDate ? date < minDate : false) ||
+    (maxDate ? date > maxDate : false) ||
+    (isDateEnabled ? !isDateEnabled(date) : false);
 
   const handleSelectDay = (date: string) => {
     void Haptics.selectionAsync().catch(() => {});
@@ -165,75 +185,35 @@ export function DatePickerModal({
             >
               {/* Quick Presets: skipped when only some days can be picked (they would bypass it). */}
               <View className={`flex-row flex-wrap gap-2 mb-4 ${isDateEnabled ? 'hidden' : ''}`}>
-                <Pressable
-                  testID="date-preset-today"
-                  disabled={isDayDisabled(todayIso)}
-                  className={isDayDisabled(todayIso) ? 'hidden' : ''}
-                  onPress={() => handleQuickPreset(0)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor:
-                      selectedDate === todayIso ? primaryTintStrong : activeColors.muted,
-                    borderWidth: 1,
-                    borderColor:
-                      selectedDate === todayIso ? activeColors.primary : activeColors.border,
-                  }}
-                >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      selectedDate === todayIso ? 'text-primary' : 'text-foreground'
-                    }`}
-                  >
-                    Hoy
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  testID="date-preset-tomorrow"
-                  onPress={() => handleQuickPreset(1)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor: activeColors.muted,
-                    borderWidth: 1,
-                    borderColor: activeColors.border,
-                  }}
-                >
-                  <Text className="text-xs font-semibold text-foreground">Mañana</Text>
-                </Pressable>
-
-                <Pressable
-                  testID="date-preset-3days"
-                  onPress={() => handleQuickPreset(3)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor: activeColors.muted,
-                    borderWidth: 1,
-                    borderColor: activeColors.border,
-                  }}
-                >
-                  <Text className="text-xs font-semibold text-foreground">En 3 días</Text>
-                </Pressable>
-
-                <Pressable
-                  testID="date-preset-nextweek"
-                  onPress={() => handleQuickPreset(7)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor: activeColors.muted,
-                    borderWidth: 1,
-                    borderColor: activeColors.border,
-                  }}
-                >
-                  <Text className="text-xs font-semibold text-foreground">En 1 semana</Text>
-                </Pressable>
+                {QUICK_PRESETS.map((preset) => {
+                  const date = presetDate(preset.days);
+                  if (isDayDisabled(date)) return null;
+                  const selected = selectedDate === date;
+                  return (
+                    <Pressable
+                      key={preset.testID}
+                      testID={preset.testID}
+                      accessibilityRole="button"
+                      onPress={() => handleQuickPreset(preset.days)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        backgroundColor: selected ? primaryTintStrong : activeColors.muted,
+                        borderWidth: 1,
+                        borderColor: selected ? activeColors.primary : activeColors.border,
+                      }}
+                    >
+                      <Text
+                        className={`text-xs font-semibold ${
+                          selected ? 'text-primary' : 'text-foreground'
+                        }`}
+                      >
+                        {preset.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
               {/* Month & Year Navigation */}

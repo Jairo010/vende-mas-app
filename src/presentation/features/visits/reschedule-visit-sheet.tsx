@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { VisitEntity } from '@/core/entities/visit.entity';
+import { MAX_RESCHEDULE_MONTHS } from '@/core/types/visit.types';
 import { BottomSheet } from '@/presentation/components/ui/bottom-sheet';
 import { Button } from '@/presentation/components/ui/button';
 import { DatePickerField } from '@/presentation/components/ui/date-time-picker-field';
 import { es } from '@/shared/i18n/es';
-import { todayKey, toDateKey, toLocalTime, zonedInstant } from '@/shared/utils/date';
+import {
+  formatDayLabel,
+  shiftMonth,
+  todayKey,
+  toDateKey,
+  toLocalTime,
+  zonedInstant,
+} from '@/shared/utils/date';
 import { OptionalTimeField } from './optional-time-field';
 
 const DEFAULT_TIME = '09:00';
@@ -32,7 +40,7 @@ function initialDay(visit: VisitEntity): string {
 
 /**
  * Moves a scheduled visit to another local date, with or without an agreed time: any day, on the
- * customer's route or not (API ADR 0047).
+ * customer's route or not (API ADR 0047), up to one month ahead (API ADR 0059).
  */
 export function RescheduleVisitSheet({
   visit,
@@ -52,6 +60,8 @@ export function RescheduleVisitSheet({
     setError(null);
   }, [open, visit.scheduledAt, visit.hasScheduledTime]);
 
+  const lastDay = shiftMonth(todayKey(), MAX_RESCHEDULE_MONTHS);
+
   const confirm = () => {
     if (date === null) {
       setError(es.visits.reschedule.chooseDay);
@@ -59,6 +69,11 @@ export function RescheduleVisitSheet({
     }
     if (time === null && date < todayKey()) {
       setError(es.newVisit.pastDayError);
+      return;
+    }
+    // Another time of its own day is fine however far it is.
+    if (date > lastDay && date !== toDateKey(visit.scheduledAt)) {
+      setError(es.visits.reschedule.tooFar(formatDayLabel(lastDay)));
       return;
     }
     const instant = zonedInstant(date, time ?? '00:00');
@@ -77,6 +92,7 @@ export function RescheduleVisitSheet({
           label={es.newVisit.date}
           value={date ?? undefined}
           minDate={todayKey()}
+          maxDate={lastDay}
           onChange={(value) => {
             setDate(value);
             setError(null);

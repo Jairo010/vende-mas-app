@@ -51,6 +51,25 @@ describe('Date & Time Pickers', () => {
       expect(onClose).toHaveBeenCalled();
     });
 
+    it('moves to 15 days from today with one tap', async () => {
+      const onConfirm = jest.fn();
+      const utils = await render(
+        <DatePickerModal visible={true} onConfirm={onConfirm} onClose={jest.fn()} />,
+      );
+
+      await fireEvent.press(utils.getByTestId('date-preset-15days'));
+      await fireEvent.press(utils.getByTestId('confirm-date-btn'));
+
+      const expected = new Date();
+      expected.setDate(expected.getDate() + 15);
+      const iso = [
+        expected.getFullYear(),
+        String(expected.getMonth() + 1).padStart(2, '0'),
+        String(expected.getDate()).padStart(2, '0'),
+      ].join('-');
+      expect(onConfirm).toHaveBeenCalledWith(iso);
+    });
+
     it('opens on the first allowed day, so an earlier one cannot be confirmed', async () => {
       const onConfirm = jest.fn();
       const utils = await render(
@@ -65,6 +84,23 @@ describe('Date & Time Pickers', () => {
       await fireEvent.press(utils.getByTestId('confirm-date-btn'));
 
       expect(onConfirm).toHaveBeenCalledWith('2099-01-15');
+    });
+
+    it('does not confirm a day after the last one allowed', async () => {
+      const onConfirm = jest.fn();
+      const utils = await render(
+        <DatePickerModal
+          visible={true}
+          initialDate="2099-02-16"
+          maxDate="2099-02-15"
+          onConfirm={onConfirm}
+          onClose={jest.fn()}
+        />,
+      );
+
+      await fireEvent.press(utils.getByTestId('confirm-date-btn'));
+
+      expect(onConfirm).not.toHaveBeenCalled();
     });
 
     it('only lets the enabled days be picked (route days, app ADR 0015)', async () => {

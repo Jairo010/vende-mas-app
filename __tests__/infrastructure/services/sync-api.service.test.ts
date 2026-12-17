@@ -144,7 +144,7 @@ describe('SyncApiService', () => {
     const changes = await service.pull('cursor-1');
 
     expect(client.get).toHaveBeenCalledWith('/api/v1/sync/pull', {
-      params: { cursor: 'cursor-1' },
+      params: { allCustomers: true, cursor: 'cursor-1' },
     });
     expect(changes.cursor).toBe('next');
     expect(changes.hasMore).toBe(true);
@@ -171,7 +171,9 @@ describe('SyncApiService', () => {
 
     await service.pull(null);
 
-    expect(client.get).toHaveBeenCalledWith('/api/v1/sync/pull', { params: undefined });
+    expect(client.get).toHaveBeenCalledWith('/api/v1/sync/pull', {
+      params: { allCustomers: true },
+    });
   });
 
   it('uploads a photo as multipart with the client photoId', async () => {

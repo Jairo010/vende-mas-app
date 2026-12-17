@@ -5,12 +5,16 @@ import {
   VisitInvalidTransitionError,
   VisitNotesRequiredError,
   VisitNotForTodayError,
+  VisitRescheduleToPastError,
+  VisitRescheduleTooFarError,
   VisitOutcomeNotAllowedError,
 } from '../errors/visit.errors';
 import {
   CANCELLATION_FAILURE_REASONS,
   FAILURE_REASONS_BY_OUTCOME,
   hasValidVisitNotes,
+  isReplacedStatus,
+  losesCustomer,
   MIN_VISIT_NOTES_LENGTH,
   OUTCOMES_BY_TYPE,
   OUTCOMES_REQUIRING_ACTIVE_CUSTOMER,
@@ -33,6 +37,16 @@ export interface VisitCustomerSummary {
   latitude: number | null;
   longitude: number | null;
   storePhotoUrl: string | null;
+  /** Zone of the store: where it is when there is no address. */
+  zoneId?: string | null;
+}
+
+/** The visit that took the place of another: where and with whom it went (API ADR 0059). */
+export interface VisitReplacement {
+  id: string;
+  /** ISO instant. */
+  scheduledAt: string;
+  sellerName: string | null;
 }
 
 export interface VisitProps {
@@ -62,10 +76,25 @@ export interface VisitProps {
   createdById: string;
   customerId: string;
   parentVisitId: string | null;
+  /** RESCHEDULED / REASSIGNED: the visit that took its place. */
+  replacedBy?: VisitReplacement | null;
+  /** Local day the system planned it for; null when a person scheduled it. */
+  plannedDay?: string | null;
   customer: VisitCustomerSummary | null;
   syncStatus: LocalSyncStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A visit that left a day, or went to another seller, as that day remembers it (app ADR 0036). */
+export interface RescheduledVisit {
+  /**
+   * The visit that stayed on that day, closed. Moved on this phone before API ADR 0059: the visit
+   * itself, whose date is the new one.
+   */
+  visit: VisitEntity;
+  /** Local day it left (YYYY-MM-DD). */
+  fromDay: string;
 }
 
 const assertAllowedReason = (
@@ -109,6 +138,8 @@ export class VisitEntity {
   public readonly createdById: string;
   public readonly customerId: string;
   public readonly parentVisitId: string | null;
+  public readonly replacedBy: VisitReplacement | null;
+  public readonly plannedDay: string | null;
   public readonly customer: VisitCustomerSummary | null;
   public readonly syncStatus: LocalSyncStatus;
   public readonly createdAt: string;
@@ -137,6 +168,8 @@ export class VisitEntity {
     this.createdById = props.createdById;
     this.customerId = props.customerId;
     this.parentVisitId = props.parentVisitId;
+    this.replacedBy = props.replacedBy ?? null;
+    this.plannedDay = props.plannedDay ?? null;
     this.customer = props.customer;
     this.syncStatus = props.syncStatus;
     this.createdAt = props.createdAt;
@@ -160,6 +193,13 @@ export class VisitEntity {
   }
 
   /** Still pending on a day already gone: it must be rescheduled to be done (API ADR 0048). */
+  /** Planned by the system for that day, and nobody moved it, gave it a time or postponed it. */
+  public isGenerated(dayOf: (instant: string) => string): boolean {
+    return (
+      this.plannedDay === dayOf(this.scheduledAt) && !this.hasScheduledTime && !this.postponedAt
+    );
+  }
+
   public isOverdueOn(today: string, dayOf: (instant: string) => string): boolean {
     return this.status === 'SCHEDULED' && dayOf(this.scheduledAt) < today;
   }
@@ -177,13 +217,36 @@ export class VisitEntity {
     return this.status === 'SCHEDULED';
   }
 
-  /** The customer is busy: it takes a check-in first, as proof the seller went. */
+  /** The customer is busy: back to pending after the check-in, with the reason (API ADR 0037). */
   public canPostpone(): boolean {
     return this.status === 'IN_PROGRESS';
   }
 
+  /** Left for later on that local day: it goes last on that day's route. */
+  public isPostponedOn(day: string, dayOf: (instant: string) => string): boolean {
+    return this.postponedAt !== null && !this.isClosed() && dayOf(this.postponedAt) === day;
+  }
+
+  /**
+   * The seller chooses to go later, before starting (API ADR 0052): on the visit's own day, and
+   * not twice (it is already last).
+   */
+  public canLeaveForLaterOn(today: string, dayOf: (instant: string) => string): boolean {
+    return this.canStartOn(today, dayOf) && !this.isPostponedOn(today, dayOf);
+  }
+
   public isClosed(): boolean {
-    return this.status === 'COMPLETED' || this.status === 'CANCELLED';
+    return this.status === 'COMPLETED' || this.status === 'CANCELLED' || this.isReplaced();
+  }
+
+  /** Another visit took its place, on another day or with another seller (API ADR 0059). */
+  public isReplaced(): boolean {
+    return isReplacedStatus(this.status);
+  }
+
+  /** The customer was deactivated with this visit, finishing it or removing it (API ADR 0055). */
+  public removedCustomer(): boolean {
+    return this.isClosed() && losesCustomer(this.failureReason);
   }
 
   public allowedOutcomes(): readonly VisitOutcome[] {
@@ -255,11 +318,36 @@ export class VisitEntity {
     assertNotes(notes);
   }
 
-  public assertCanReschedule(): void {
+  /**
+   * Pending, and to today or later (API ADR 0054): an earlier day still to come is fine (the
+   * 15th to the 12th), a day already gone is not. Another day is at most `lastDay` (API ADR 0059);
+   * another time of its own day is always fine.
+   */
+  public assertCanRescheduleTo(
+    scheduledAt: string,
+    today: string,
+    lastDay: string,
+    dayOf: (instant: string) => string,
+  ): void {
     if (!this.canReschedule()) throw new VisitInvalidTransitionError(this.status, 'SCHEDULED');
+    const day = dayOf(scheduledAt);
+    if (day < today) throw new VisitRescheduleToPastError(day);
+    if (day > lastDay && day !== dayOf(this.scheduledAt)) {
+      throw new VisitRescheduleTooFarError(day, lastDay);
+    }
   }
 
-  public assertCanPostpone(notes: string | null | undefined): void {
+  /** Started: notes required. Not started: on its own day only, notes optional (API ADR 0052). */
+  public assertCanPostpone(
+    notes: string | null | undefined,
+    today: string,
+    dayOf: (instant: string) => string,
+  ): void {
+    if (this.status === 'SCHEDULED') {
+      const day = dayOf(this.scheduledAt);
+      if (day !== today) throw new VisitNotForTodayError(day);
+      return;
+    }
     if (!this.canPostpone()) throw new VisitInvalidTransitionError(this.status, 'SCHEDULED');
     assertNotes(notes);
   }

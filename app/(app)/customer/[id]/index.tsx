@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useCompanyModules } from '@/application/hooks/auth/use-company-modules';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import {
   CalendarPlus,
@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   UserX,
 } from 'lucide-react-native';
+import { useCanManageCustomer } from '@/application/hooks/customers/use-can-manage-customer';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useZones } from '@/application/hooks/customers/use-zones';
 import { usePhotoSource } from '@/application/hooks/files/use-photo-source';
@@ -18,18 +19,21 @@ import { useOrders } from '@/application/hooks/orders/use-orders';
 import { useCustomerVisits } from '@/application/hooks/visits/use-customer-visits';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { Avatar } from '@/presentation/components/ui/avatar';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
-import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { DetailSkeleton } from '@/presentation/components/ui/skeletons';
 import { CollectionPanel } from '@/presentation/features/collections/collection-panel';
 import { CustomerHistory } from '@/presentation/features/customers/customer-history';
 import { CustomerLocationCard } from '@/presentation/features/customers/customer-location-card';
 import { es } from '@/shared/i18n/es';
 import { googleMapsPlaceUrl } from '@/shared/utils/maps-links';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 const PHOTO_HEIGHT = 200;
 
@@ -60,14 +64,16 @@ function QuickAction({
 /** Customer card: store photo, shortcuts (visit, order, call, map), billing data and history. */
 export default function CustomerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const modules = useCompanyModules();
   const { customer, isLoading } = useCustomer(id);
+  const canManage = useCanManageCustomer(customer);
   const { zones } = useZones();
-  const { visits } = useCustomerVisits(id);
+  const { visits, isLoading: isLoadingVisits } = useCustomerVisits(id);
   const ordersFilter = useMemo(() => ({ customerId: id }), [id]);
-  const { orders } = useOrders(ordersFilter);
+  const { orders, isLoading: isLoadingOrders } = useOrders(ordersFilter);
   const photo = usePhotoSource(customer?.storePhotoUrl ?? customer?.storePhotoLocalUri);
 
   const goBack = () =>
@@ -78,10 +84,7 @@ export default function CustomerDetailScreen() {
       <View className="flex-1 bg-background">
         <ScreenHeader title={es.customers.detailTitle} onBack={goBack} />
         {isLoading ? (
-          <View className="gap-3 p-4">
-            <Skeleton className="h-48" />
-            <Skeleton className="h-56" />
-          </View>
+          <DetailSkeleton cards={[1, 2, 6]} />
         ) : (
           <EmptyState
             icon={<UserX size={32} color={colors.mutedForeground} />}
@@ -101,13 +104,14 @@ export default function CustomerDetailScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader title={es.customers.detailTitle} onBack={goBack} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPadding }}>
         <Card className="overflow-hidden p-0">
           {photo ? (
             <Image
               source={photo}
               style={{ width: '100%', height: PHOTO_HEIGHT }}
               contentFit="cover"
+              transition={200}
               accessibilityLabel={customer.tradeName}
             />
           ) : null}
@@ -121,8 +125,14 @@ export default function CustomerDetailScreen() {
               <View className="mt-2 flex-row items-center gap-2">
                 <Badge
                   size="sm"
-                  variant={customer.isProspect() ? 'warning' : 'success'}
-                  label={es.customers.statuses[customer.status]}
+                  variant={
+                    customer.lost ? 'destructive' : customer.isProspect() ? 'warning' : 'success'
+                  }
+                  label={
+                    customer.lost
+                      ? es.customers.deactivated
+                      : es.customers.statuses[customer.status]
+                  }
                 />
                 {customer.syncStatus !== 'SYNCED' ? (
                   <CloudUpload
@@ -140,16 +150,20 @@ export default function CustomerDetailScreen() {
           </View>
         </Card>
 
+        {canManage ? null : <AlertBanner variant="info" message={es.customers.otherSeller} />}
+
         <View className="flex-row flex-wrap gap-2">
-          <QuickAction
-            testID="customer-new-visit"
-            label={es.customers.actions.newVisit}
-            icon={<CalendarPlus size={16} color={colors.primary} />}
-            onPress={() =>
-              router.push({ pathname: '/(app)/visit/new', params: { customerId: customer.id } })
-            }
-          />
-          {customer.canTakeOrders() && modules.has('ORDERS') ? (
+          {customer.lost ? null : (
+            <QuickAction
+              testID="customer-new-visit"
+              label={es.customers.actions.newVisit}
+              icon={<CalendarPlus size={16} color={colors.primary} />}
+              onPress={() =>
+                router.push({ pathname: '/(app)/visit/new', params: { customerId: customer.id } })
+              }
+            />
+          )}
+          {!customer.lost && customer.canTakeOrders() && modules.has('ORDERS') ? (
             <QuickAction
               testID="customer-new-order"
               label={es.customers.actions.newOrder}
@@ -169,7 +183,7 @@ export default function CustomerDetailScreen() {
           ) : null}
         </View>
 
-        {customer.isProspect() ? (
+        {customer.isProspect() && !customer.lost && canManage ? (
           <Button
             testID="customer-complete-billing"
             leftIcon={<FileText size={16} color={colors.primaryForeground} />}
@@ -187,19 +201,16 @@ export default function CustomerDetailScreen() {
         {customer.canTakeOrders() && modules.has('COLLECTIONS') ? (
           <CollectionPanel
             customerId={customer.id}
-            onCollect={(receivable) =>
+            onCollect={() =>
               router.push({
                 pathname: '/(app)/payment/new',
-                params: {
-                  customerId: customer.id,
-                  ...(receivable && { receivableId: receivable.id }),
-                },
+                params: { customerId: customer.id },
               })
             }
           />
         ) : null}
 
-        <CustomerLocationCard customer={customer} onOpenMap={openMap} />
+        <CustomerLocationCard customer={customer} canEdit={canManage} onOpenMap={openMap} />
 
         <Card className="px-4 py-2">
           <DetailRow label={es.customers.fields.businessName} value={customer.businessName} />
@@ -226,6 +237,8 @@ export default function CustomerDetailScreen() {
         <CustomerHistory
           visits={visits}
           orders={orders}
+          loadingVisits={isLoadingVisits}
+          loadingOrders={isLoadingOrders}
           onOpenVisit={(visit) =>
             router.push({ pathname: '/(app)/visit/[id]', params: { id: visit.id } })
           }
@@ -234,6 +247,7 @@ export default function CustomerDetailScreen() {
           }
         />
       </ScrollView>
+      <BottomEdge />
     </View>
   );
 }

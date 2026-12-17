@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { FileText, ShoppingCart } from 'lucide-react-native';
 import { useActivePromotions } from '@/application/hooks/catalog/use-active-promotions';
 import { useCartProducts } from '@/application/hooks/catalog/use-cart-products';
@@ -31,6 +31,7 @@ import {
   toPaymentPlanInput,
 } from '@/presentation/features/orders/payment-plan-picker';
 import { CustomerBalanceCard } from '@/presentation/features/collections/customer-balance-card';
+import { useCanCollect } from '@/application/hooks/collections/use-can-collect';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { es } from '@/shared/i18n/es';
@@ -44,6 +45,7 @@ import {
 } from '@/stores/order-draft.store';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type Step = 'customer' | 'catalog' | 'review';
 
@@ -63,7 +65,7 @@ const FOOTER_INSET = 120;
  * `orderId` it corrects that sale while its visit is in progress (API ADR 0048).
  */
 export default function NewOrderScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
   const params = useLocalSearchParams<NewOrderParams>();
   const visitId = params.visitId ?? null;
@@ -144,6 +146,7 @@ export default function NewOrderScreen() {
   const itemCount = priced.lines.reduce((sum, line) => sum + line.quantity, 0);
   const { settings } = useCollectionsSettings();
   const { balance } = useCustomerBalance(customerId ?? undefined);
+  const canCollect = useCanCollect(customerId ?? undefined, visitId);
   // Credit rule (server setting): no new orders while installments are overdue. An edit is
   // the same sale, not a new one.
   const blockedByOverdue = !editingId && settings.blockOrdersWhenOverdue && balance.overdue > 0;
@@ -258,11 +261,14 @@ export default function NewOrderScreen() {
           />
           <CustomerBalanceCard
             balance={balance}
-            onCollect={() =>
-              router.push({
-                pathname: '/(app)/payment/new',
-                params: { customerId: customer.id, ...(visitId && { visitId }) },
-              })
+            onCollect={
+              canCollect
+                ? () =>
+                    router.push({
+                      pathname: '/(app)/payment/new',
+                      params: { customerId: customer.id, ...(visitId && { visitId }) },
+                    })
+                : undefined
             }
           />
         </View>

@@ -26,10 +26,13 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (fn: () => Record<string, unknown>) => fn() || {},
     withTiming: (toValue: unknown) => toValue,
     withSpring: (toValue: unknown) => toValue,
+    withRepeat: (toValue: unknown) => toValue,
     withDelay: (_delay: number, toValue: unknown) => toValue,
     FadeInDown: mockAnimationBuilder,
     FadeInUp: mockAnimationBuilder,
     FadeOutUp: mockAnimationBuilder,
+    SlideInLeft: mockAnimationBuilder,
+    SlideInRight: mockAnimationBuilder,
   };
 });
 
@@ -76,11 +79,15 @@ jest.mock('expo-router', () => ({
     back: jest.fn(),
   }),
   useSegments: () => ['(auth)'],
+  useNavigation: () => ({ isFocused: () => true }),
   Link: 'Link',
 }));
 
 // Mock expo-location
 jest.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: jest
+    .fn()
+    .mockResolvedValue({ status: 'granted', granted: true, canAskAgain: true }),
   requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   getCurrentPositionAsync: jest.fn().mockResolvedValue({
     coords: {
@@ -106,6 +113,9 @@ jest.mock('expo-location', () => ({
 
 // Mock expo-image-picker
 jest.mock('expo-image-picker', () => ({
+  getCameraPermissionsAsync: jest
+    .fn()
+    .mockResolvedValue({ status: 'granted', granted: true, canAskAgain: true }),
   requestCameraPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   requestMediaLibraryPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   launchCameraAsync: jest.fn().mockResolvedValue({
@@ -141,7 +151,6 @@ jest.mock('expo-image-picker', () => ({
   },
 }));
 
-
 // Mock expo-crypto (UUIDs for offline-created entities)
 jest.mock('expo-crypto', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -167,7 +176,9 @@ jest.mock('expo-file-system', () => {
     uri: string;
     exists = false;
     constructor(...parts: unknown[]) {
-      this.uri = parts.map((part) => (typeof part === 'string' ? part : String((part as { uri?: string }).uri))).join('/');
+      this.uri = parts
+        .map((part) => (typeof part === 'string' ? part : String((part as { uri?: string }).uri)))
+        .join('/');
     }
     copy = jest.fn().mockResolvedValue(undefined);
     delete = jest.fn();
@@ -195,3 +206,9 @@ jest.mock('react-native-keyboard-controller', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('react-native-keyboard-controller/jest'),
 );
+
+// Navigation ignores a second move for a moment (app ADR 0029): each test starts free.
+beforeEach(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@/shared/hooks/use-app-router').resetNavigationLock();
+});

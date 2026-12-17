@@ -1,22 +1,26 @@
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { HandCoins } from 'lucide-react-native';
 import { usePayments } from '@/application/hooks/collections/use-payments';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import { PAYMENT_METHODS, type PaymentMethod } from '@/core/types/collection.types';
 import { fromCents, toCents } from '@/core/value-objects/payment-schedule';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { OfflineBanner } from '@/presentation/components/feedback/offline-banner';
 import { Card } from '@/presentation/components/ui/card';
 import { EmptyState } from '@/presentation/components/ui/empty-state';
+import { FadeInView } from '@/presentation/components/ui/fade-in-view';
 import { SegmentedControl } from '@/presentation/components/ui/segmented-control';
+import { Skeleton } from '@/presentation/components/ui/skeleton';
+import { ListSkeleton } from '@/presentation/components/ui/skeletons';
 import { PaymentListItem } from '@/presentation/features/collections/payment-list-item';
 import { PAYMENT_METHOD_VISUALS } from '@/presentation/features/collections/payment-method-visuals';
 import { es } from '@/shared/i18n/es';
 import { dayRange, startOfWeek, todayKey } from '@/shared/utils/date';
 import { formatCurrency } from '@/shared/utils/format-currency';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 type Period = 'TODAY' | 'WEEK' | 'MONTH';
 
@@ -37,8 +41,9 @@ function rangeOf(period: Period): { from: string; to: string } {
  * transfers to verify, checks to deposit), payment by payment.
  */
 export default function CollectionsScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const colors = useThemeColors();
+  const bottomPadding = useBottomScrollPadding();
   const [period, setPeriod] = useState<Period>('TODAY');
   const filter = useMemo(() => rangeOf(period), [period]);
   const { payments, isLoading } = usePayments(filter);
@@ -65,19 +70,28 @@ export default function CollectionsScreen() {
       <FlatList
         data={payments}
         keyExtractor={(payment) => payment.id}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: bottomPadding }}
         ListHeaderComponent={
           <View className="gap-4 p-4">
             <SegmentedControl options={PERIODS} value={period} onChange={setPeriod} />
             <Card className="gap-3 p-4">
               <View>
                 <Text className="text-xs text-muted-foreground">{es.collections.total}</Text>
-                <Text className="text-2xl font-bold text-foreground">
-                  {formatCurrency(totals.total)}
-                </Text>
-                <Text className="text-xs text-muted-foreground">
-                  {payments.length} {es.collections.count}
-                </Text>
+                {isLoading ? (
+                  <View className="gap-2 py-1.5">
+                    <Skeleton className="h-6 w-28 rounded-md" />
+                    <Skeleton className="h-3 w-16 rounded-md" />
+                  </View>
+                ) : (
+                  <FadeInView>
+                    <Text className="text-2xl font-bold text-foreground">
+                      {formatCurrency(totals.total)}
+                    </Text>
+                    <Text className="text-xs text-muted-foreground">
+                      {payments.length} {es.collections.count}
+                    </Text>
+                  </FadeInView>
+                )}
               </View>
               <View className="gap-1.5">
                 <Text className="text-xs font-semibold uppercase text-muted-foreground">
@@ -121,7 +135,9 @@ export default function CollectionsScreen() {
           />
         }
         ListEmptyComponent={
-          isLoading ? null : (
+          isLoading ? (
+            <ListSkeleton rows={4} leading />
+          ) : (
             <EmptyState
               icon={<HandCoins size={32} color={colors.mutedForeground} />}
               title={es.collections.noPayments}
@@ -129,6 +145,7 @@ export default function CollectionsScreen() {
           )
         }
       />
+      <BottomEdge />
     </View>
   );
 }

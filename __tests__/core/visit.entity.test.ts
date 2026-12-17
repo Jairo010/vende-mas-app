@@ -2,6 +2,8 @@ import { isPostponedOn } from '@/application/route/route-plan';
 import { VisitEntity, type VisitProps } from '@/core/entities/visit.entity';
 import {
   VisitInvalidTransitionError,
+  VisitRescheduleToPastError,
+  VisitRescheduleTooFarError,
   VisitNotesRequiredError,
   VisitNotForTodayError,
   VisitOutcomeNotAllowedError,
@@ -38,6 +40,8 @@ function visit(overrides: Partial<VisitProps> = {}): VisitEntity {
   });
 }
 
+const dayOf = (instant: string) => instant.slice(0, 10);
+
 describe('VisitEntity day of the visit (API ADR 0048)', () => {
   const dayOf = (iso: string) => iso.slice(0, 10);
 
@@ -54,13 +58,30 @@ describe('VisitEntity day of the visit (API ADR 0048)', () => {
 });
 
 describe('VisitEntity come back later', () => {
-  it('needs a check-in and notes', () => {
+  const dayOf = (iso: string) => iso.slice(0, 10);
+
+  it('needs notes once started', () => {
     const inProgress = visit({ status: 'IN_PROGRESS' });
     expect(inProgress.canPostpone()).toBe(true);
-    expect(visit().canPostpone()).toBe(false);
-    expect(() => visit().assertCanPostpone('Está ocupado')).toThrow(VisitInvalidTransitionError);
-    expect(() => inProgress.assertCanPostpone('no')).toThrow(VisitNotesRequiredError);
-    expect(() => inProgress.assertCanPostpone('Está ocupado')).not.toThrow();
+    expect(() => inProgress.assertCanPostpone('no', '2026-10-14', dayOf)).toThrow(
+      VisitNotesRequiredError,
+    );
+    expect(() => inProgress.assertCanPostpone('Está ocupado', '2026-10-14', dayOf)).not.toThrow();
+    expect(() =>
+      visit({ status: 'COMPLETED' }).assertCanPostpone('Está ocupado', '2026-10-14', dayOf),
+    ).toThrow(VisitInvalidTransitionError);
+  });
+
+  it('can be left for later before starting, on its own day and once (API ADR 0052)', () => {
+    const scheduled = visit();
+    expect(scheduled.canLeaveForLaterOn('2026-10-14', dayOf)).toBe(true);
+    expect(scheduled.canLeaveForLaterOn('2026-10-15', dayOf)).toBe(false);
+    expect(() => scheduled.assertCanPostpone(undefined, '2026-10-14', dayOf)).not.toThrow();
+    expect(() => scheduled.assertCanPostpone(undefined, '2026-10-15', dayOf)).toThrow(
+      VisitNotForTodayError,
+    );
+    const later = visit({ postponedAt: '2026-10-14T16:00:00.000Z' });
+    expect(later.canLeaveForLaterOn('2026-10-14', dayOf)).toBe(false);
   });
 
   it('counts only on the local day it was asked, and only while it is open', () => {
@@ -88,9 +109,48 @@ describe('VisitEntity state machine', () => {
     expect(() => visit({ status: 'CANCELLED' }).assertCanCancel()).toThrow(
       VisitInvalidTransitionError,
     );
-    expect(() => visit({ status: 'IN_PROGRESS' }).assertCanReschedule()).toThrow(
-      VisitInvalidTransitionError,
+    expect(() =>
+      visit({ status: 'IN_PROGRESS' }).assertCanRescheduleTo(
+        '2026-10-20',
+        '2026-10-14',
+        '2026-11-14',
+        dayOf,
+      ),
+    ).toThrow(VisitInvalidTransitionError);
+  });
+
+  it('reschedules to today or later, never to a day already gone (API ADR 0054)', () => {
+    const pending = visit();
+    expect(() =>
+      pending.assertCanRescheduleTo('2026-10-13', '2026-10-14', '2026-11-14', dayOf),
+    ).toThrow(VisitRescheduleToPastError);
+    expect(() =>
+      pending.assertCanRescheduleTo('2026-10-14', '2026-10-14', '2026-11-14', dayOf),
+    ).not.toThrow();
+    expect(() =>
+      pending.assertCanRescheduleTo('2026-10-12', '2026-10-10', '2026-11-10', dayOf),
+    ).not.toThrow();
+  });
+
+  it('reschedules at most one month ahead, except another time of its own day (API ADR 0059)', () => {
+    const limits = ['2026-10-14', '2026-11-14', dayOf] as const;
+    expect(() => visit().assertCanRescheduleTo('2026-11-14', ...limits)).not.toThrow();
+    expect(() => visit().assertCanRescheduleTo('2026-11-15', ...limits)).toThrow(
+      VisitRescheduleTooFarError,
     );
+    const farInstallment = visit({ scheduledAt: '2026-12-20T05:00:00.000Z' });
+    expect(() =>
+      farInstallment.assertCanRescheduleTo('2026-12-20T15:00:00.000Z', ...limits),
+    ).not.toThrow();
+  });
+
+  it('is closed once another visit took its place', () => {
+    for (const status of ['RESCHEDULED', 'REASSIGNED'] as const) {
+      const replaced = visit({ status });
+      expect(replaced.isReplaced()).toBe(true);
+      expect(replaced.isClosed()).toBe(true);
+      expect(replaced.canStart() || replaced.canReschedule() || replaced.canCancel()).toBe(false);
+    }
   });
 
   it('only accepts outcomes of its type', () => {

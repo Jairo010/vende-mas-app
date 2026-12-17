@@ -34,6 +34,9 @@ export class CollectionMapper {
       total: dto.total,
       paidAmount: dto.paidAmount,
       externalPaidAmount: dto.externalPaidAmount,
+      billing: dto.billing
+        ? { balance: dto.billing.balance, toRecord: dto.billing.toRecord }
+        : null,
       status: pickEnum(dto.status, RECEIVABLE_STATUSES, 'OPEN'),
       installments: dto.installments.map((installment) => ({
         id: installment.id,
@@ -51,6 +54,7 @@ export class CollectionMapper {
   static toPayment(dto: CollectionPaymentResponseDto): PaymentEntity {
     return PaymentEntity.create({
       id: dto.id,
+      receiptId: dto.receiptId ?? dto.id,
       receivableId: dto.receivableId,
       customerId: dto.customerId,
       customerName: null,

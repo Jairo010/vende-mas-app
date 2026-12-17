@@ -1,14 +1,14 @@
 import { Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { ArrowLeft, KeyRound } from 'lucide-react-native';
 import { AuthLayout } from '@/presentation/layouts/auth-layout';
 import { Button } from '@/presentation/components/ui/button';
 import { Card } from '@/presentation/components/ui/card';
 import { es } from '@/shared/i18n/es';
 import { useThemeColors } from '@/theme';
+import { useAppRouter } from '@/shared/hooks/use-app-router';
 
 export default function ForgotPasswordScreen() {
-  const router = useRouter();
+  const router = useAppRouter();
   const activeColors = useThemeColors();
 
   return (

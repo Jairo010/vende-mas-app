@@ -4,6 +4,7 @@ import type { VisitEntity } from '@/core/entities/visit.entity';
 import { CatalogRowMapper } from '../mappers/catalog-row.mapper';
 import { CollectionRowMapper } from '../mappers/collection-row.mapper';
 import { writeCollectionsSettings } from '../collections-settings.store';
+import { writeCustomerReach } from '../customer-reach.store';
 import { CustomerRowMapper } from '../mappers/customer-row.mapper';
 import { OrderRowMapper } from '../mappers/order-row.mapper';
 import { VisitRowMapper } from '../mappers/visit-row.mapper';
@@ -24,6 +25,7 @@ import {
   receivables,
   routeDays,
   syncMeta,
+  visitReschedules,
   visits,
   zones,
 } from '../schema';
@@ -162,7 +164,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
       }
 
       for (const payment of changes.payments) {
-        if (pending.has(payment.id)) continue;
+        if (pending.has(payment.id) || pending.has(payment.receiptId)) continue;
         const row = CollectionRowMapper.toPaymentColumns(payment, payment.paidAt);
         tx.insert(payments)
           .values({ ...row, syncStatus: 'SYNCED' })
@@ -174,6 +176,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
       }
 
       if (changes.settings) writeCollectionsSettings(tx, changes.settings);
+      if (changes.customerReach) writeCustomerReach(tx, changes.customerReach);
     });
   }
 
@@ -202,6 +205,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
         orderItems,
         orders,
         visits,
+        visitReschedules,
         customers,
         products,
         productFitments,

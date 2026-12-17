@@ -99,6 +99,41 @@
       "when": 1795747549170,
       "tag": "0013_customers_lost",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796854018062,
+      "tag": "0014_payments_receipt_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797306687749,
+      "tag": "0015_visit_reschedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797444607315,
+      "tag": "0016_visit_replacements",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797446927830,
+      "tag": "0017_visit_planned_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797542155995,
+      "tag": "0018_receivable_billing",
+      "breakpoints": true
     }
   ]
 }

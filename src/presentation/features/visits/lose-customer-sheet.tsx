@@ -16,6 +16,8 @@ const MAX_DETAIL_LENGTH = 500;
 
 export interface LoseCustomerSheetProps {
   open: boolean;
+  /** `finish`: closes the visit in progress; `remove`: from a visit not started (API ADR 0055). */
+  mode?: 'finish' | 'remove';
   /** A prospect "rejected"; an active customer "ended the relationship". */
   isProspect: boolean;
   onClose: () => void;
@@ -30,6 +32,7 @@ export interface LoseCustomerSheetProps {
  */
 export function LoseCustomerSheet({
   open,
+  mode = 'finish',
   isProspect,
   onClose,
   onConfirm,
@@ -47,6 +50,7 @@ export function LoseCustomerSheet({
     }
   }, [open]);
 
+  const removes = mode === 'remove';
   const detailIsValid = detail.trim().length >= MIN_LOST_DETAIL_LENGTH;
 
   const confirm = () => {
@@ -59,8 +63,10 @@ export function LoseCustomerSheet({
       scrollable
       open={open}
       onClose={onClose}
-      title={es.visits.lose.title}
-      description={`${es.visits.lose.description(isProspect)} ${es.visits.lose.owesNote}`}
+      title={removes ? es.visits.remove.title : es.visits.lose.title}
+      description={`${
+        removes ? es.visits.remove.description : es.visits.lose.description(isProspect)
+      } ${es.visits.lose.owesNote}`}
     >
       <View className="gap-3">
         <ChoiceGroup
@@ -86,7 +92,7 @@ export function LoseCustomerSheet({
           isLoading={isSubmitting}
           onPress={confirm}
         >
-          {es.visits.lose.confirm}
+          {removes ? es.visits.remove.confirm : es.visits.lose.confirm}
         </Button>
         <Button variant="ghost" onPress={onClose}>
           {es.visits.lose.keep}

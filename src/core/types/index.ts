@@ -12,3 +12,4 @@ export * from './media.types';
 export * from './team.types';
 export * from './collection.types';
 export * from './route.types';
+export * from './permission.types';

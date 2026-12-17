@@ -18,7 +18,7 @@ export interface DayRouteStops {
 
 /** Left for later on that local day: it goes last on the route. Worth nothing on later days. */
 export function isPostponedOn(visit: VisitEntity, date: DateKey): boolean {
-  return visit.postponedAt !== null && !visit.isClosed() && toDateKey(visit.postponedAt) === date;
+  return visit.isPostponedOn(date, toDateKey);
 }
 
 export function isPendingForRoute(visit: VisitEntity): boolean {

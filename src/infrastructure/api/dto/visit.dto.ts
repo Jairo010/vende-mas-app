@@ -1,3 +1,5 @@
+import type { VisitResultItem } from '@/core/types/visit.types';
+
 /** Wire format of the API visits module (`/api/v1/visits`, also used by sync). */
 
 export interface CheckpointLocationDto {
@@ -53,6 +55,11 @@ export interface VisitResponseDto {
   createdById: string;
   customerId: string;
   parentVisitId: string | null;
+  /** Missing on servers that predate API ADR 0059. */
+  replacedBy?: { id: string; scheduledAt: string; sellerName: string } | null;
+  /** Local day the weekly route, or the sale's payments, planned it for (API ADR 0060). */
+  routeDate?: string | null;
+  collection?: { date: string } | null;
   customer: VisitCustomerSummaryDto | null;
   seller: VisitSellerSummaryDto | null;
   createdAt: string;
@@ -94,11 +101,14 @@ export interface RescheduleVisitRequestDto {
   scheduledAt: string;
   hasScheduledTime: boolean;
   notes?: string;
+  /** Id of the visit that takes its place: another day, never another time of the same one. */
+  newVisitId?: string;
 }
 
 /** `POST /visits/:id/postpone` (sync: VISIT POSTPONE). */
 export interface PostponeVisitRequestDto {
-  notes: string;
+  /** Required for a visit in progress (API ADR 0052). */
+  notes?: string;
   returnAt?: string;
   postponedAt?: string;
 }
@@ -108,4 +118,12 @@ export interface CancelVisitRequestDto {
   failureReason: string;
   reason: string;
   cancelledAt?: string;
+  /** With the NOT_INTERESTED reason: the customer is removed (API ADR 0055). */
+  lost?: { reason: string; detail: string };
+}
+
+/** `GET /api/v1/visits/calendar` response (only what the app reads). */
+export interface VisitCalendarResponseDto {
+  visits: VisitResultItem[];
+  truncated: boolean;
 }

@@ -36,6 +36,17 @@ describe('SqliteCustomerRepository', () => {
     });
   });
 
+  it('reads every customer by parts, without repeating any', async () => {
+    for (let i = 0; i < 7; i++) insertCustomer(db, { id: `c${i}`, identification: null });
+
+    const pages = await Promise.all(
+      [0, 3, 6].map((offset) => repository.search({ limit: 3, offset })),
+    );
+
+    expect(pages.map((page) => page.length)).toEqual([3, 3, 1]);
+    expect(new Set(pages.flat().map((customer) => customer.id)).size).toBe(7);
+  });
+
   it('queues the store photo for upload and injects it as storePhotoUrl', async () => {
     const created = await repository.create(
       { tradeName: 'Lubricadora Norte', storePhotoLocalUri: 'file:///photo.jpg' },

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
+import { useCanCollect } from '@/application/hooks/collections/use-can-collect';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { usePayments } from '@/application/hooks/collections/use-payments';
@@ -29,6 +30,7 @@ export function CollectionPanel({
 }: CollectionPanelProps) {
   const { settings } = useCollectionsSettings();
   const { balance } = useCustomerBalance(customerId);
+  const canCollect = useCanCollect(customerId, visitId);
   const receivableFilter = useMemo(() => ({ customerId, onlyOpen: true }), [customerId]);
   const { receivables } = useReceivables(receivableFilter);
   const paymentFilter = useMemo(() => ({ visitId }), [visitId]);
@@ -37,7 +39,7 @@ export function CollectionPanel({
 
   return (
     <View className="gap-4">
-      <CustomerBalanceCard balance={balance} onCollect={onCollect} />
+      <CustomerBalanceCard balance={balance} onCollect={canCollect ? onCollect : undefined} />
 
       {receivables.length > 0 ? (
         <View className="gap-3">

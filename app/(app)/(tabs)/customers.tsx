@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Search, Users } from 'lucide-react-native';
-import { useCustomers } from '@/application/hooks/customers/use-customers';
+import { useCustomerList } from '@/application/hooks/customers/use-customer-list';
 import { useSyncNow } from '@/application/hooks/sync/use-sync-now';
 import type { CustomerStatus } from '@/core/types/customer.types';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
@@ -34,7 +34,7 @@ export default function CustomersScreen() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const debouncedSearch = useDebouncedValue(search);
-  const { customers, isLoading } = useCustomers({
+  const { customers, isLoading, loadMore } = useCustomerList({
     search: debouncedSearch,
     status: status === 'ALL' ? undefined : status,
   });
@@ -81,6 +81,8 @@ export default function CustomersScreen() {
           <CustomerListItem customer={item} onPress={(customer) => openCustomer(customer.id)} />
         )}
         keyboardShouldPersistTaps="handled"
+        onEndReached={loadMore}
+        onEndReachedThreshold={1}
         refreshControl={
           <RefreshControl
             refreshing={isSyncing}

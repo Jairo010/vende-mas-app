@@ -48,6 +48,7 @@ function changes(overrides: Partial<SyncChangeSet> = {}): SyncChangeSet {
     payments: [],
     customerProducts: [],
     removedCustomerProductIds: [],
+    customerReach: null,
     settings: null,
     company: null,
     ...overrides,

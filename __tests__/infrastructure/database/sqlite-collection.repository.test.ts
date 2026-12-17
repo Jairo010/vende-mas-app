@@ -9,6 +9,7 @@ import {
 } from '@/infrastructure/database/schema';
 import type { AppDatabase } from '@/infrastructure/database/database.types';
 import { PaymentExceedsBalanceError } from '@/core/errors/collection.errors';
+import { writeCustomerReach } from '@/infrastructure/database/customer-reach.store';
 import { createTestContext, createTestDatabase } from '../../helpers/test-database';
 import { insertCustomer, SELLER } from '../../helpers/fixtures';
 
@@ -59,6 +60,49 @@ describe('SqliteCollectionRepository: one collection across documents (API ADR 0
     const row = db.select().from(receivables).where(eq(receivables.id, id)).get()!;
     return { paid: row.paidAmount, status: row.status };
   };
+
+  describe('with every customer of the company on the phone (API ADR 0065)', () => {
+    beforeEach(() => {
+      writeCustomerReach(db, {
+        everyone: false,
+        byZone: false,
+        userIds: [SELLER.userId],
+        zoneIds: [],
+        otherZoneIds: [],
+      });
+      // `small` is the oldest, but another seller is in charge of it.
+      db.update(receivables)
+        .set({ sellerId: 'other-seller' })
+        .where(eq(receivables.id, 'small'))
+        .run();
+    });
+
+    it('shows the whole debt and offers only what the seller may collect', async () => {
+      expect((await repository.getCustomerBalance('customer-1')).balance).toBe(240);
+      const collectable = await repository.findReceivables({
+        customerId: 'customer-1',
+        onlyOpen: true,
+        collectable: true,
+      });
+      expect(collectable.map((receivable) => receivable.id)).toEqual(['big']);
+    });
+
+    it('never puts money on a document of another seller, except during a visit', async () => {
+      const collect = (amount: number, visitId?: string) =>
+        repository.registerPayment(
+          { customerId: 'customer-1', amount, method: 'CASH', visitId },
+          SELLER,
+        );
+
+      await collect(60);
+      expect(balanceOf('small').paid).toBe(0);
+      expect(balanceOf('big').paid).toBe(60);
+      await expect(collect(150)).rejects.toThrow(PaymentExceedsBalanceError);
+
+      await collect(40, 'visit-1');
+      expect(balanceOf('small')).toEqual({ paid: 40, status: 'PAID' });
+    });
+  });
 
   it('settles the invoice due first and leaves the rest on the next, in one queued operation', async () => {
     const first = await repository.registerPayment(

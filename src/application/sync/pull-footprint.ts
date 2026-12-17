@@ -28,6 +28,7 @@ export function fullListsFootprint(changes: SyncChangeSet): string {
     changes.promotions,
     changes.zones,
     changes.routeDays,
+    changes.customerReach,
     changes.settings,
     changes.company,
   ]);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Search, UserPlus } from 'lucide-react-native';
+import { useCanManageCustomer } from '@/application/hooks/customers/use-can-manage-customer';
 import { useCustomers } from '@/application/hooks/customers/use-customers';
 import type { CustomerEntity } from '@/core/entities/customer.entity';
 import { VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER, type VisitType } from '@/core/types/visit.types';
@@ -115,6 +116,9 @@ export function CustomerStep({
   const [prospectDraft, setProspectDraft] = useState<QuickProspect | null>(null);
   const debouncedSearch = useDebouncedValue(search);
   const onlyActive = VISIT_TYPES_REQUIRING_ACTIVE_CUSTOMER.includes(visitType);
+  const isAttended = useCanManageCustomer(
+    selection?.kind === 'existing' ? selection.customer : null,
+  );
   const { customers, isLoading } = useCustomers({ search: debouncedSearch, limit: SEARCH_LIMIT });
 
   if (selection) {
@@ -123,6 +127,7 @@ export function CustomerStep({
         {!isSelectionAllowed(visitType, selection) ? (
           <AlertBanner variant="warning" message={es.newVisit.prospectNeedsOpportunity} />
         ) : null}
+        {isAttended ? null : <AlertBanner variant="warning" message={es.newVisit.otherSeller} />}
         <SelectedCustomer
           selection={selection}
           onChange={

@@ -18,6 +18,7 @@ import { ProductEntity } from '@/core/entities/product.entity';
 import { OrderEntity } from '@/core/entities/order.entity';
 import { createTestContext, createTestDatabase } from '../../helpers/test-database';
 import { insertCustomer, SELLER } from '../../helpers/fixtures';
+import { readCustomerReach } from '@/infrastructure/database/customer-reach.store';
 
 function emptyChanges(overrides: Partial<SyncChangeSet> = {}): SyncChangeSet {
   return {
@@ -37,6 +38,7 @@ function emptyChanges(overrides: Partial<SyncChangeSet> = {}): SyncChangeSet {
     payments: [],
     customerProducts: [],
     removedCustomerProductIds: [],
+    customerReach: null,
     settings: null,
     company: null,
     ...overrides,
@@ -327,5 +329,21 @@ describe('SqliteSyncStoreRepository', () => {
     await store.clearAll();
     expect(db.select().from(customers).all()).toHaveLength(0);
     expect(await store.getLastSyncedAt()).toBeNull();
+  });
+
+  it('keeps which customers the user takes care of until a pull says otherwise', async () => {
+    const reach = {
+      everyone: false,
+      byZone: true,
+      userIds: [SELLER.userId],
+      zoneIds: ['centro'],
+      otherZoneIds: ['norte'],
+    };
+    await store.applyPull(emptyChanges({ customerReach: reach }));
+    await store.applyPull(emptyChanges({ customerReach: null }));
+    expect(readCustomerReach(db)).toEqual(reach);
+
+    await store.clearAll();
+    expect(readCustomerReach(db)).toBeNull();
   });
 });

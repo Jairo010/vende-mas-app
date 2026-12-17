@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   UserX,
 } from 'lucide-react-native';
+import { useCanManageCustomer } from '@/application/hooks/customers/use-can-manage-customer';
 import { useCustomer } from '@/application/hooks/customers/use-customer';
 import { useZones } from '@/application/hooks/customers/use-zones';
 import { usePhotoSource } from '@/application/hooks/files/use-photo-source';
@@ -18,6 +19,7 @@ import { useOrders } from '@/application/hooks/orders/use-orders';
 import { useCustomerVisits } from '@/application/hooks/visits/use-customer-visits';
 import { DetailRow } from '@/presentation/components/common/detail-row';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
+import { AlertBanner } from '@/presentation/components/feedback/alert-banner';
 import { BottomEdge, useBottomScrollPadding } from '@/presentation/components/ui/bottom-edge';
 import { Avatar } from '@/presentation/components/ui/avatar';
 import { Badge } from '@/presentation/components/ui/badge';
@@ -67,6 +69,7 @@ export default function CustomerDetailScreen() {
   const bottomPadding = useBottomScrollPadding();
   const modules = useCompanyModules();
   const { customer, isLoading } = useCustomer(id);
+  const canManage = useCanManageCustomer(customer);
   const { zones } = useZones();
   const { visits } = useCustomerVisits(id);
   const ordersFilter = useMemo(() => ({ customerId: id }), [id]);
@@ -149,6 +152,8 @@ export default function CustomerDetailScreen() {
           </View>
         </Card>
 
+        {canManage ? null : <AlertBanner variant="info" message={es.customers.otherSeller} />}
+
         <View className="flex-row flex-wrap gap-2">
           {customer.lost ? null : (
             <QuickAction
@@ -180,7 +185,7 @@ export default function CustomerDetailScreen() {
           ) : null}
         </View>
 
-        {customer.isProspect() && !customer.lost ? (
+        {customer.isProspect() && !customer.lost && canManage ? (
           <Button
             testID="customer-complete-billing"
             leftIcon={<FileText size={16} color={colors.primaryForeground} />}
@@ -207,7 +212,7 @@ export default function CustomerDetailScreen() {
           />
         ) : null}
 
-        <CustomerLocationCard customer={customer} onOpenMap={openMap} />
+        <CustomerLocationCard customer={customer} canEdit={canManage} onOpenMap={openMap} />
 
         <Card className="px-4 py-2">
           <DetailRow label={es.customers.fields.businessName} value={customer.businessName} />

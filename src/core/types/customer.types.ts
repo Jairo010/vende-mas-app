@@ -11,6 +11,7 @@ export interface CustomerFilter {
   search?: string;
   status?: CustomerStatus;
   limit?: number;
+  offset?: number;
 }
 
 export interface CreateCustomerInput {

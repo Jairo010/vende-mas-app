@@ -25,6 +25,7 @@ import {
   totalDebt,
   type CollectionPart,
 } from '@/core/value-objects/collection-split';
+import { canCollectFrom } from '@/core/value-objects/customer-reach';
 import {
   allocatePayment,
   fromCents,
@@ -34,6 +35,7 @@ import {
 import type { RegisterPaymentRequestDto } from '@/infrastructure/api/dto/collection.dto';
 import { toZonedIsoString } from '@/shared/utils/date';
 import { readCollectionsSettings } from '../collections-settings.store';
+import { readCustomerReach } from '../customer-reach.store';
 import { CollectionRowMapper, type ReceivableRow } from '../mappers/collection-row.mapper';
 import {
   buildIdempotencyKey,
@@ -46,6 +48,21 @@ import { customers, payments, receivableInstallments, receivables } from '../sch
 import { defaultRepositoryContext, type RepositoryContext } from './repository.context';
 
 const PAYMENTS_LIMIT = 200;
+
+/** A document with what tells who is in charge of it. */
+const DEBT_COLUMNS = {
+  receivable: receivables,
+  customerName: customers.tradeName,
+  zoneId: customers.zoneId,
+  assignedSellerId: customers.assignedSellerId,
+};
+
+interface DebtRow {
+  receivable: ReceivableRow;
+  customerName: string | null;
+  zoneId: string | null;
+  assignedSellerId: string | null;
+}
 
 function clean(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -70,13 +87,16 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
 
     const db = this.ctx.db();
     const rows = db
-      .select({ receivable: receivables, customerName: customers.tradeName })
+      .select(DEBT_COLUMNS)
       .from(receivables)
       .leftJoin(customers, eq(customers.id, receivables.customerId))
       .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(asc(receivables.issuedAt), asc(receivables.id))
       .all();
-    const entities = this.withInstallments(db, rows);
+    const entities = this.withInstallments(
+      db,
+      filter.collectable ? this.collectableOf(db, rows) : rows,
+    );
     return filter.onlyOpen ? entities.filter((receivable) => receivable.isOpen()) : entities;
   }
 
@@ -320,7 +340,8 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
       return [{ receivable, amount: input.amount }];
     }
     if (!input.customerId) throw new InvalidPaymentError('Elige el documento o el cliente');
-    const open = this.openReceivablesOf(db, input.customerId);
+    // Outside a visit, never on a document another seller is in charge of (API ADR 0065).
+    const open = this.openReceivablesOf(db, input.customerId, !input.visitId);
     if (open.length === 0) throw new ReceivableNotOpenError();
     const debt = totalDebt(open);
     if (toCents(input.amount) > toCents(debt)) throw new PaymentExceedsBalanceError(money(debt));
@@ -353,14 +374,27 @@ export class SqliteCollectionRepository implements ICollectionRepositoryPort {
   }
 
   /** The customer's open documents (sync driver: usable inside a transaction). */
-  private openReceivablesOf(db: DbExecutor, customerId: string): ReceivableEntity[] {
+  private openReceivablesOf(
+    db: DbExecutor,
+    customerId: string,
+    collectable = false,
+  ): ReceivableEntity[] {
     const rows = db
-      .select({ receivable: receivables, customerName: customers.tradeName })
+      .select(DEBT_COLUMNS)
       .from(receivables)
       .leftJoin(customers, eq(customers.id, receivables.customerId))
       .where(and(eq(receivables.customerId, customerId), eq(receivables.status, 'OPEN')))
       .all();
-    return this.withInstallments(db, rows).filter((receivable) => receivable.isOpen());
+    return this.withInstallments(db, collectable ? this.collectableOf(db, rows) : rows).filter(
+      (receivable) => receivable.isOpen(),
+    );
+  }
+
+  private collectableOf(db: DbExecutor, rows: DebtRow[]): DebtRow[] {
+    const reach = readCustomerReach(db);
+    return rows.filter(({ receivable, zoneId, assignedSellerId }) =>
+      canCollectFrom(reach, receivable, { zoneId, assignedSellerId }),
+    );
   }
 
   private load(db: DbExecutor, id: string): ReceivableEntity | null {

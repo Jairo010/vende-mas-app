@@ -21,6 +21,8 @@ const t = es.customers.location;
 
 export interface CustomerLocationCardProps {
   customer: CustomerEntity;
+  /** Only who takes care of the customer registers it (API ADR 0065). */
+  canEdit?: boolean;
   onOpenMap: () => void;
 }
 
@@ -29,7 +31,11 @@ export interface CustomerLocationCardProps {
  * phone's GPS, or replaces the one it had after confirming. The reading is shown before saving,
  * with a warning when it is not precise.
  */
-export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCardProps) {
+export function CustomerLocationCard({
+  customer,
+  canEdit = true,
+  onOpenMap,
+}: CustomerLocationCardProps) {
   const colors = useThemeColors();
   const { capture, isCapturing } = useCurrentLocation();
   const allowedTo = usePermissionGate();
@@ -68,7 +74,13 @@ export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCa
         <View className="ml-2 flex-1">
           <Text className="text-base font-semibold text-foreground">{t.title}</Text>
           <Text className="text-xs text-muted-foreground">
-            {hasLocation ? t.registered : t.missing}
+            {canEdit
+              ? hasLocation
+                ? t.registered
+                : t.missing
+              : hasLocation
+                ? t.registeredByOther
+                : t.missingByOther}
           </Text>
         </View>
       </View>
@@ -85,22 +97,24 @@ export function CustomerLocationCard({ customer, onOpenMap }: CustomerLocationCa
             {t.openMap}
           </Button>
         ) : null}
-        <Button
-          testID="customer-location-capture"
-          variant={hasLocation ? 'secondary' : 'default'}
-          size="sm"
-          className="flex-1"
-          isLoading={isCapturing}
-          leftIcon={
-            <Crosshair
-              size={16}
-              color={hasLocation ? colors.secondaryForeground : colors.primaryForeground}
-            />
-          }
-          onPress={() => void read()}
-        >
-          {isCapturing ? es.visits.gps.capturing : hasLocation ? t.update : t.register}
-        </Button>
+        {canEdit ? (
+          <Button
+            testID="customer-location-capture"
+            variant={hasLocation ? 'secondary' : 'default'}
+            size="sm"
+            className="flex-1"
+            isLoading={isCapturing}
+            leftIcon={
+              <Crosshair
+                size={16}
+                color={hasLocation ? colors.secondaryForeground : colors.primaryForeground}
+              />
+            }
+            onPress={() => void read()}
+          >
+            {isCapturing ? es.visits.gps.capturing : hasLocation ? t.update : t.register}
+          </Button>
+        ) : null}
       </View>
 
       <BottomSheet

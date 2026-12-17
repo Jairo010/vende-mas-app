@@ -9,6 +9,7 @@ import type { CollectionsSettings } from '../types/collection.types';
 import type { Category, Promotion } from '../types/catalog.types';
 import type { Zone } from '../types/customer.types';
 import type { RouteDay } from '../types/route.types';
+import type { CustomerReach } from '../value-objects/customer-reach';
 import type { CustomerProduct } from '../types/customer-product.types';
 import type {
   OutboxOperation,
@@ -76,6 +77,8 @@ export interface SyncChangeSet {
   customerProducts: CustomerProduct[];
   /** Rows the server dropped (out of a customer's top / of the 12 months). */
   removedCustomerProductIds: string[];
+  /** Which customers the user may edit and collect from (null on older servers). */
+  customerReach: CustomerReach | null;
   /** Credit rules (server configuration) applied offline. */
   settings: CollectionsSettings | null;
   /** The company as it is now (modules, zone, currency, brand); null on older servers. */

@@ -31,6 +31,7 @@ import {
   toPaymentPlanInput,
 } from '@/presentation/features/orders/payment-plan-picker';
 import { CustomerBalanceCard } from '@/presentation/features/collections/customer-balance-card';
+import { useCanCollect } from '@/application/hooks/collections/use-can-collect';
 import { useCollectionsSettings } from '@/application/hooks/collections/use-collections-settings';
 import { useCustomerBalance } from '@/application/hooks/collections/use-customer-balance';
 import { es } from '@/shared/i18n/es';
@@ -145,6 +146,7 @@ export default function NewOrderScreen() {
   const itemCount = priced.lines.reduce((sum, line) => sum + line.quantity, 0);
   const { settings } = useCollectionsSettings();
   const { balance } = useCustomerBalance(customerId ?? undefined);
+  const canCollect = useCanCollect(customerId ?? undefined, visitId);
   // Credit rule (server setting): no new orders while installments are overdue. An edit is
   // the same sale, not a new one.
   const blockedByOverdue = !editingId && settings.blockOrdersWhenOverdue && balance.overdue > 0;
@@ -259,11 +261,14 @@ export default function NewOrderScreen() {
           />
           <CustomerBalanceCard
             balance={balance}
-            onCollect={() =>
-              router.push({
-                pathname: '/(app)/payment/new',
-                params: { customerId: customer.id, ...(visitId && { visitId }) },
-              })
+            onCollect={
+              canCollect
+                ? () =>
+                    router.push({
+                      pathname: '/(app)/payment/new',
+                      params: { customerId: customer.id, ...(visitId && { visitId }) },
+                    })
+                : undefined
             }
           />
         </View>

@@ -14,12 +14,14 @@ import type {
   UpdateCustomerInput,
 } from '@/core/types/customer.types';
 import type { SyncAction } from '@/core/types/sync.types';
+import type { CustomerReach } from '@/core/value-objects/customer-reach';
 import type {
   CreateCustomerRequestDto,
   PromoteCustomerRequestDto,
   UpdateCustomerRequestDto,
 } from '@/infrastructure/api/dto/customer.dto';
 import { toZonedIsoString } from '@/shared/utils/date';
+import { readCustomerReach } from '../customer-reach.store';
 import { CustomerRowMapper } from '../mappers/customer-row.mapper';
 import {
   buildIdempotencyKey,
@@ -76,10 +78,15 @@ export class SqliteCustomerRepository implements ICustomerRepositoryPort {
       .select()
       .from(customers)
       .where(and(...conditions))
-      .orderBy(asc(customers.tradeName))
+      .orderBy(asc(customers.tradeName), asc(customers.id))
       .limit(filter.limit ?? DEFAULT_SEARCH_LIMIT)
+      .offset(filter.offset ?? 0)
       .all()
       .map(CustomerRowMapper.toDomain);
+  }
+
+  public async getReach(): Promise<CustomerReach | null> {
+    return readCustomerReach(this.ctx.db());
   }
 
   public async findById(id: string): Promise<CustomerEntity | null> {

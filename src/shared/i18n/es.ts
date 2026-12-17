@@ -475,6 +475,8 @@ export const es = {
       'Las visitas de venta y cobro son para clientes activos. A un prospecto agéndale una visita de prospecto.',
     prospectNeedsOpportunity:
       'Este prospecto aún no es cliente. Agéndale una visita de prospecto: pasa a cliente con su primera venta.',
+    otherSeller:
+      'A este cliente lo atiende otro vendedor. Si él ya tiene una visita pendiente con este cliente, la tuya puede reemplazarla.',
     searchPlaceholder: 'Buscar cliente o prospecto...',
     noCustomers: 'No hay clientes que coincidan.',
     newProspect: 'Nuevo prospecto',
@@ -534,6 +536,8 @@ export const es = {
       title: 'Ubicación del local',
       registered: 'Registrada. Puedes actualizarla si estás en el local.',
       missing: 'Aún no tiene ubicación. Párate en el local y regístrala.',
+      registeredByOther: 'Registrada. Solo la cambia el vendedor que atiende al cliente.',
+      missingByOther: 'Aún no tiene ubicación. La registra el vendedor que lo atiende.',
       openMap: 'Ver en el mapa',
       register: 'Registrar ubicación aquí',
       update: 'Actualizar con mi ubicación',
@@ -563,6 +567,11 @@ export const es = {
       ACTIVE: 'Activo',
     },
     deactivated: 'Desactivado',
+    /** Customers of another seller (API ADR 0065). */
+    otherSeller:
+      'A este cliente lo atiende otro vendedor. Puedes visitarlo y tomarle pedidos, pero no cambiar sus datos.',
+    otherSellerProspect:
+      'A este prospecto lo atiende otro vendedor. Solo él puede registrar sus datos de facturación.',
     filterAll: 'Todos',
     emptyTitle: 'Sin clientes',
     emptyDescription: 'Tus clientes y prospectos aparecerán aquí después de sincronizar.',
@@ -832,6 +841,8 @@ export const es = {
     overdue: 'Vencido',
     upToDate: 'Al día',
     noDebt: 'Sin saldo pendiente',
+    otherCollector:
+      'Esta deuda la cobra el vendedor que atiende al cliente. Tú solo puedes cobrarla durante una visita tuya.',
     receivables: 'Documentos por cobrar',
     noReceivables: 'Este cliente no tiene saldo pendiente.',
     pendingNumber: 'Pendiente de número',

@@ -73,6 +73,8 @@ export interface ReceivableFilter {
   customerId?: string;
   /** Only receivables with a balance to collect. */
   onlyOpen?: boolean;
+  /** Only what the user may collect outside a visit (API ADR 0065). */
+  collectable?: boolean;
 }
 
 export interface PaymentFilter {

@@ -4,6 +4,7 @@ import type { VisitEntity } from '@/core/entities/visit.entity';
 import { CatalogRowMapper } from '../mappers/catalog-row.mapper';
 import { CollectionRowMapper } from '../mappers/collection-row.mapper';
 import { writeCollectionsSettings } from '../collections-settings.store';
+import { writeCustomerReach } from '../customer-reach.store';
 import { CustomerRowMapper } from '../mappers/customer-row.mapper';
 import { OrderRowMapper } from '../mappers/order-row.mapper';
 import { VisitRowMapper } from '../mappers/visit-row.mapper';
@@ -175,6 +176,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
       }
 
       if (changes.settings) writeCollectionsSettings(tx, changes.settings);
+      if (changes.customerReach) writeCustomerReach(tx, changes.customerReach);
     });
   }
 

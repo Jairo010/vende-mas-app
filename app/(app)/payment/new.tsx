@@ -56,8 +56,9 @@ export default function NewPaymentScreen() {
   const { visit } = useVisit(params.visitId);
   const { settings } = useCollectionsSettings();
   const filter = useMemo(
-    () => ({ customerId: params.customerId, onlyOpen: true }),
-    [params.customerId],
+    // Outside a visit, only what this seller is in charge of (API ADR 0065).
+    () => ({ customerId: params.customerId, onlyOpen: true, collectable: !params.visitId }),
+    [params.customerId, params.visitId],
   );
   const { receivables, isLoading } = useReceivables(filter, Boolean(params.customerId));
   const { registerPayment, isPending } = useRegisterPayment();

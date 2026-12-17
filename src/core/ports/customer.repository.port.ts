@@ -1,3 +1,4 @@
+import type { CustomerReach } from '../value-objects/customer-reach';
 import type { CustomerEntity } from '../entities/customer.entity';
 import type {
   CreateCustomerInput,
@@ -9,6 +10,8 @@ import type { ActorContext } from './visit.repository.port';
 
 /** Local-first customer store (writes are queued in the outbox, like visits). */
 export interface ICustomerRepositoryPort {
+  /** Which customers the user takes care of; null until a sync says it (API ADR 0065). */
+  getReach(): Promise<CustomerReach | null>;
   search(filter?: CustomerFilter): Promise<CustomerEntity[]>;
   findById(id: string): Promise<CustomerEntity | null>;
   /** Exact match on RUC / cédula / passport (normalized). */

@@ -66,6 +66,14 @@ export interface SyncPullResponseDto {
   payments?: CollectionPaymentResponseDto[];
   /** Absent on servers before purchase history (API ADR 0031). */
   customerProducts?: CustomerProductDto[];
+  /** Absent on servers before every customer came to the phone (API ADR 0065). */
+  customerReach?: {
+    everyone: boolean;
+    byZone: boolean;
+    userIds: string[];
+    zoneIds: string[];
+    otherZoneIds: string[];
+  };
   settings?: SyncSettingsDto;
   /** Absent on servers before multi-tenancy. */
   company?: CompanyProfileDto;

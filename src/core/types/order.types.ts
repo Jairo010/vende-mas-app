@@ -30,10 +30,15 @@ export interface CreateOrderInput {
   notes?: string;
   /** Defaults to a single payment on the delivery date. */
   paymentPlan?: PaymentPlanInput;
+  /** The seller saw the customer's overdue balance and sells anyway (API ADR 0070). */
+  acceptOverdueBalance?: boolean;
 }
 
 /** A sale corrected during its visit: same lines, delivery, plan and notes (API ADR 0048). */
-export type UpdateOrderInput = Omit<CreateOrderInput, 'customerId' | 'visitId'>;
+export type UpdateOrderInput = Omit<
+  CreateOrderInput,
+  'customerId' | 'visitId' | 'acceptOverdueBalance'
+>;
 
 export interface PriceAdjustment {
   productId: string;

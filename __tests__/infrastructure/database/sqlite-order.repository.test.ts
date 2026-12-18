@@ -1,9 +1,10 @@
 import { SqliteOrderRepository } from '@/infrastructure/database/repositories/sqlite-order.repository';
 import { eq } from 'drizzle-orm';
-import { outbox, receivableInstallments } from '@/infrastructure/database/schema';
+import { outbox, receivableInstallments, receivables } from '@/infrastructure/database/schema';
 import type { AppDatabase } from '@/infrastructure/database/database.types';
 import {
   OrderCustomerNotActiveError,
+  OrderCustomerOverdueError,
   OrderEmptyError,
   OrderNotEditableError,
   OrderProductUnavailableError,
@@ -135,6 +136,55 @@ describe('SqliteOrderRepository', () => {
         SELLER,
       ),
     ).rejects.toBeInstanceOf(OrderCustomerNotActiveError);
+  });
+
+  describe('customer with an overdue balance (API ADR 0070)', () => {
+    const sale = { customerId: 'customer-1', items: [{ productId: 'product-1', quantity: 1 }] };
+    const insertOverdueInvoice = () => {
+      db.insert(receivables)
+        .values({
+          id: 'invoice-1',
+          customerId: 'customer-1',
+          sellerId: SELLER.userId,
+          source: 'BILLING',
+          documentNumber: '001-900',
+          planType: 'SINGLE',
+          issuedAt: '2026-09-01T17:00:00.000Z',
+          total: 80,
+          status: 'OPEN',
+          syncStatus: 'SYNCED',
+          updatedAt: '2026-09-01T17:00:00.000Z',
+        })
+        .run();
+      db.insert(receivableInstallments)
+        .values({
+          id: 'invoice-1-1',
+          receivableId: 'invoice-1',
+          number: 1,
+          dueDate: '2026-10-01T17:00:00.000Z',
+          amount: 80,
+          status: 'PENDING',
+        })
+        .run();
+    };
+    const queuedPayload = () => db.select().from(outbox).get()?.payload;
+
+    it('stops the sale until the seller accepts it, and tells the server', async () => {
+      insertOverdueInvoice();
+
+      await expect(repository.create(sale, SELLER)).rejects.toBeInstanceOf(
+        OrderCustomerOverdueError,
+      );
+      expect(queuedPayload()).toBeUndefined();
+
+      await repository.create({ ...sale, acceptOverdueBalance: true }, SELLER);
+      expect(queuedPayload()).toMatchObject({ acceptOverdueBalance: true });
+    });
+
+    it('sends nothing about it when the customer is up to date', async () => {
+      await repository.create({ ...sale, acceptOverdueBalance: true }, SELLER);
+      expect(queuedPayload()).not.toHaveProperty('acceptOverdueBalance');
+    });
   });
 
   it('rejects empty orders and unavailable products without queueing', async () => {

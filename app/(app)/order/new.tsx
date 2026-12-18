@@ -147,9 +147,13 @@ export default function NewOrderScreen() {
   const { settings } = useCollectionsSettings();
   const { balance } = useCustomerBalance(customerId ?? undefined);
   const canCollect = useCanCollect(customerId ?? undefined, visitId);
-  // Credit rule (server setting): no new orders while installments are overdue. An edit is
-  // the same sale, not a new one.
-  const blockedByOverdue = !editingId && settings.blockOrdersWhenOverdue && balance.overdue > 0;
+  // Credit rule (server setting): overdue installments stop new orders. An edit is the same
+  // sale, not a new one.
+  const hasOverdue = !editingId && settings.blockOrdersWhenOverdue && balance.overdue > 0;
+  // The seller may sell anyway, and the office sees it (API ADR 0070).
+  const [acceptedOverdueOf, setAcceptedOverdueOf] = useState<string | null>(null);
+  const sellsWithOverdue = hasOverdue && acceptedOverdueOf === customerId;
+  const blockedByOverdue = hasOverdue && !sellsWithOverdue;
   const canTakeOrders = (customer?.canTakeOrders() ?? false) && !blockedByOverdue;
   const paymentPlan = draft?.paymentPlan ?? defaultPaymentPlan();
   // Collected from the week after the delivery, on the customer's route day (API ADR 0046).
@@ -207,6 +211,7 @@ export default function NewOrderScreen() {
         estimatedDeliveryDate: toZonedIsoString(zonedInstant(draft.deliveryDate, '12:00')),
         notes: draft?.notes.trim() || undefined,
         paymentPlan: toPaymentPlanInput(paymentPlan),
+        ...(sellsWithOverdue && { acceptOverdueBalance: true }),
       });
       clearDraft(key);
       // An order visit now has its natural outcome preselected for the check-out.
@@ -255,7 +260,7 @@ export default function NewOrderScreen() {
       {step !== 'customer' && customer?.canTakeOrders() && blockedByOverdue ? (
         <View className="gap-3 p-4">
           <AlertBanner
-            variant="error"
+            variant="warning"
             title={es.collections.overdueBlock.title}
             message={es.collections.overdueBlock.description}
           />
@@ -271,6 +276,13 @@ export default function NewOrderScreen() {
                 : undefined
             }
           />
+          <Button
+            testID="order-sell-with-overdue"
+            variant="outline"
+            onPress={() => setAcceptedOverdueOf(customer.id)}
+          >
+            {es.collections.overdueBlock.sellAnyway}
+          </Button>
         </View>
       ) : null}
 
@@ -333,6 +345,14 @@ export default function NewOrderScreen() {
       {step === 'review' && canTakeOrders ? (
         <View className="flex-1">
           <KeyboardFormScroll contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+            {sellsWithOverdue ? (
+              <AlertBanner
+                variant="warning"
+                title={es.collections.overdueBlock.title}
+                message={es.collections.overdueBlock.accepted(formatCurrency(balance.overdue))}
+                className="mb-4"
+              />
+            ) : null}
             <OrderReview
               priced={priced}
               products={pricedProducts}

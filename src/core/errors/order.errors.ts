@@ -43,7 +43,7 @@ export class OrderCustomerOverdueError extends DomainError {
   public readonly code = 'ORDER_CUSTOMER_HAS_OVERDUE_BALANCE';
 
   constructor(overdue: string) {
-    super(`El cliente tiene ${overdue} vencido: cóbralo antes de tomar una venta nueva`, 422, {
+    super(`El cliente tiene ${overdue} vencido: cóbralo o confirma que quieres vender así`, 422, {
       overdue,
     });
   }

@@ -174,6 +174,22 @@ describe('SqliteSyncStoreRepository', () => {
     expect(visit.sellerName).toBe('Carlos Mendoza');
   });
 
+  it('does not list a customer deleted on the server when its cancelled visit arrives', async () => {
+    await store.applyPull(
+      emptyChanges({
+        deletedCustomerIds: ['customer-9'],
+        visits: [serverVisit({ status: 'CANCELLED' })],
+      }),
+    );
+    const isActive = () =>
+      db.select().from(customers).where(eq(customers.id, 'customer-9')).get()?.isActive;
+    expect(isActive()).toBe(false);
+
+    // A customer that does exist is listed as soon as it arrives.
+    await store.applyPull(emptyChanges({ customers: [serverCustomer({ id: 'customer-9' })] }));
+    expect(isActive()).toBe(true);
+  });
+
   it('replaces order items, hides inactive products and replaces promotions', async () => {
     const product = (id: string, isActive: boolean) =>
       ProductEntity.create({

@@ -71,4 +71,6 @@ export interface CreateOrderRequestDto {
   estimatedDeliveryDate?: string;
   notes?: string;
   paymentPlan?: { type: string; installments?: number; firstDueDate?: string };
+  /** Only sent when the seller accepted it: servers before API ADR 0070 reject the field. */
+  acceptOverdueBalance?: true;
 }

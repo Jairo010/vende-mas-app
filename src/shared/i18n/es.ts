@@ -966,7 +966,11 @@ export const es = {
     },
     overdueBlock: {
       title: 'Cliente con saldo vencido',
-      description: 'No se pueden tomar ventas nuevas hasta cobrar lo vencido.',
+      description:
+        'Cobra lo vencido antes de vender. Si aun así quiere comprar, puedes tomar la venta: la oficina verá que se tomó con saldo vencido.',
+      sellAnyway: 'Vender con saldo vencido',
+      accepted: (overdue: string) =>
+        `El cliente debe ${overdue} vencidos. La oficina verá que esta venta se tomó así.`,
     },
     validation: {
       amountRequired: 'Ingresa el monto',

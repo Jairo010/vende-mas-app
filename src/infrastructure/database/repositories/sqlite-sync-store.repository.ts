@@ -225,7 +225,9 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
 
   /**
    * A supervisor may schedule a visit to a customer outside the seller's working set:
-   * keep the summary that comes with the visit so the agenda can show it.
+   * keep the summary that comes with the visit so the agenda can show it. It is not listed among
+   * the customers (inactive) until the customer itself arrives: one deleted on the server only
+   * comes back inside its cancelled visits.
    */
   private ensureCustomerSummary(tx: DbExecutor, visit: VisitEntity): void {
     const summary = visit.customer;
@@ -241,6 +243,7 @@ export class SqliteSyncStoreRepository implements ISyncLocalStorePort {
         latitude: summary.latitude,
         longitude: summary.longitude,
         storePhotoUrl: summary.storePhotoUrl,
+        isActive: false,
         createdAt: UNKNOWN_TIMESTAMP,
         updatedAt: UNKNOWN_TIMESTAMP,
       })

@@ -116,7 +116,12 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
       if (!customerRow) throw new CustomerNotFoundError();
       const customer = CustomerRowMapper.toDomain(customerRow);
       if (!customer.canTakeOrders()) throw new OrderCustomerNotActiveError();
-      this.assertNoOverdueBalance(tx, customer.id, now);
+      const sellsWithOverdue = this.acceptsOverdueBalance(
+        tx,
+        customer.id,
+        now,
+        input.acceptOverdueBalance ?? false,
+      );
 
       const { lines, totals } = this.priceLines(tx, id, input.items, now);
       const { deliveryDate, planType, installmentsCount, firstDueDate } = this.planOf(
@@ -201,6 +206,7 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
           ...(planType === 'WEEKLY' && { installments: installmentsCount }),
           firstDueDate: toZonedIsoString(firstDueDate),
         },
+        ...(sellsWithOverdue && { acceptOverdueBalance: true as const }),
       };
       enqueueOperation(
         tx,
@@ -397,10 +403,18 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
     return { deliveryDate, planType, installmentsCount, firstDueDate };
   }
 
-  /** Credit rule from the server settings: no new orders while installments are overdue. */
-  private assertNoOverdueBalance(db: DbExecutor, customerId: string, now: Date): void {
+  /**
+   * Credit rule from the server settings: overdue installments stop new orders unless the seller
+   * accepts it (API ADR 0070). True when this sale is one of those.
+   */
+  private acceptsOverdueBalance(
+    db: DbExecutor,
+    customerId: string,
+    now: Date,
+    accepted: boolean,
+  ): boolean {
     const settings = readCollectionsSettings(db);
-    if (!settings.blockOrdersWhenOverdue) return;
+    if (!settings.blockOrdersWhenOverdue) return false;
     const installments = db
       .select({
         id: receivableInstallments.id,
@@ -416,9 +430,11 @@ export class SqliteOrderRepository implements IOrderRepositoryPort {
       .all()
       .map((row) => ({ ...row, status: row.status as 'PENDING' | 'PARTIAL' | 'PAID' }));
     const overdue = overdueAmountOf(installments, now, settings.overdueGraceDays);
-    if (toCents(overdue) > 0) {
+    if (toCents(overdue) <= 0) return false;
+    if (!accepted) {
       throw new OrderCustomerOverdueError(`$${fromCents(toCents(overdue)).toFixed(2)}`);
     }
+    return true;
   }
 
   private withItems(db: DbExecutor, rows: OrderRow[]): OrderEntity[] {

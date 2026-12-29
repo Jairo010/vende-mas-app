@@ -9,6 +9,7 @@ import { useActiveVisits } from '@/application/hooks/visits/use-active-visits';
 import { useScheduleVisit } from '@/application/hooks/visits/use-schedule-visit';
 import { nextWeekRouteDay, routeWeekdaysOf } from '@/application/route/route-days';
 import { useVisit } from '@/application/hooks/visits/use-visit';
+import { VisitAlreadyScheduledError } from '@/core/errors/visit.errors';
 import { planActiveVisits } from '@/core/value-objects/active-visits';
 import { VISIT_TYPES, type VisitType } from '@/core/types/visit.types';
 import { ScreenHeader } from '@/presentation/components/common/screen-header';
@@ -79,12 +80,13 @@ function suggestedTime(date: DateKey): string {
  * New visit wizard: type → customer (search, or a prospect created on the spot) → date,
  * optional time, seller and notes. Any day will do (API ADR 0047): "Siguiente semana" takes the
  * customer's route day of next week, "Elegir fecha" any other one (app ADR 0022). A customer with
- * an active visit: the seller is told what happens to it before going on (app ADR 0037).
+ * an active visit: the seller is told what happens to it before going on (app ADR 0037). One that
+ * is already that day with the same seller must be avoided (app ADR 0042).
  */
 export default function NewVisitScreen() {
   const router = useAppRouter();
   const params = useLocalSearchParams<NewVisitParams>();
-  const { isAdmin, isSupervisor } = useAuthSession();
+  const { user, isAdmin, isSupervisor } = useAuthSession();
   const canAssignSeller = isAdmin || isSupervisor;
   const isFollowUp = Boolean(params.parentVisitId);
   // Type and customer come from the finished visit: straight to the date.
@@ -126,16 +128,19 @@ export default function NewVisitScreen() {
       : date < minDate
         ? minDate
         : date;
+  const visitSellerId = (canAssignSeller ? sellerId : null) ?? user?.id;
   // What happens to the task the customer already has that week (API ADR 0067).
   const activePlan = useMemo(
     () =>
       planActiveVisits({
+        type: type ?? 'ORDER',
+        sellerId: visitSellerId,
         date: scheduledDate,
         active: activeVisits,
         parent,
         dayOf: toDateKey,
       }),
-    [scheduledDate, activeVisits, parent],
+    [type, visitSellerId, scheduledDate, activeVisits, parent],
   );
 
   // Follow-up / visit from a customer: preselect it once it is read from the device.
@@ -171,6 +176,15 @@ export default function NewVisitScreen() {
     const instant = zonedInstant(scheduledDate, time ?? '00:00');
     if (time !== null && instant.getTime() <= Date.now()) {
       setScheduleError(es.newVisit.pastDateError);
+      return;
+    }
+
+    // Nothing to confirm: the day or the seller must change (API ADR 0074).
+    const { sameDay } = activePlan;
+    if (sameDay) {
+      const otherSeller = visitSellerId === user?.id ? null : sameDay.sellerName;
+      setConfirmingActive(false);
+      setScheduleError(new VisitAlreadyScheduledError(sameDay.id, otherSeller).message);
       return;
     }
 
@@ -272,7 +286,10 @@ export default function NewVisitScreen() {
               canAssignSeller={canAssignSeller}
               sellers={sellers}
               sellerId={sellerId}
-              onChangeSeller={setSellerId}
+              onChangeSeller={(value) => {
+                setSellerId(value);
+                setScheduleError(null);
+              }}
               teamUnavailable={teamUnavailable}
             />
           ) : null}

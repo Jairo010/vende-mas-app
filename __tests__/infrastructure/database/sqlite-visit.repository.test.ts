@@ -18,6 +18,7 @@ import {
   VisitNotesRequiredError,
   VisitNotForTodayError,
   VisitLostReasonRequiredError,
+  VisitAlreadyScheduledError,
   VisitRescheduleToPastError,
   VisitRescheduleTooFarError,
 } from '@/core/errors/visit.errors';
@@ -152,15 +153,52 @@ describe('SqliteVisitRepository', () => {
       });
     });
 
-    it('puts a sales visit in the place of the collection of its week', async () => {
+    it('leaves the collection of its week next to a sales visit (API ADR 0074)', async () => {
       const first = await schedule('COLLECTION', '2026-10-16');
       const next = await schedule('COLLECTION', '2026-10-21');
 
       const order = await schedule('ORDER', '2026-10-17');
 
-      expect(await statusOf(first.id)).toBe('RESCHEDULED');
+      expect(await statusOf(first.id)).toBe('SCHEDULED');
       const active = await repository.findActiveByCustomer('customer-1');
-      expect(active.map(({ id }) => id)).toEqual([order.id, next.id]);
+      expect(active.map(({ id }) => id)).toEqual([first.id, order.id, next.id]);
+    });
+
+    it('refuses a second visit of the seller that day (API ADR 0074)', async () => {
+      const collection = await schedule('COLLECTION', '2026-10-16');
+      const order = await schedule('ORDER', '2026-10-17');
+
+      for (const type of ['ORDER', 'COLLECTION'] as const) {
+        await expect(schedule(type, '2026-10-16')).rejects.toBeInstanceOf(
+          VisitAlreadyScheduledError,
+        );
+      }
+      const toThe16th = { scheduledAt: '2026-10-16T15:00:00.000Z' };
+      await expect(repository.reschedule(order.id, toThe16th)).rejects.toBeInstanceOf(
+        VisitAlreadyScheduledError,
+      );
+      expect(outboxRows()).toHaveLength(2);
+      expect(await statusOf(order.id)).toBe('SCHEDULED');
+
+      // Another time of its own day is fine, and so is the day of another seller's visit.
+      await repository.reschedule(collection.id, toThe16th);
+      set(collection.id, { sellerId: 'other-seller' });
+      await expect(repository.reschedule(order.id, toThe16th)).resolves.toBeDefined();
+    });
+
+    it('goes over a generated one of that day, except a sale over a collection', async () => {
+      const done = await schedule('ORDER', '2026-10-13');
+      set(done.id, { status: 'COMPLETED' });
+      const sale = await schedule('ORDER', '2026-10-19');
+      set(sale.id, { plannedDay: '2026-10-19' });
+      await schedule('ORDER', '2026-10-19', done.id);
+      expect(await statusOf(sale.id)).toBe('CANCELLED');
+
+      const collection = await schedule('COLLECTION', '2026-10-27');
+      set(collection.id, { plannedDay: '2026-10-27' });
+      await expect(schedule('ORDER', '2026-10-27', done.id)).rejects.toBeInstanceOf(
+        VisitAlreadyScheduledError,
+      );
     });
   });
 
@@ -543,7 +581,7 @@ describe('SqliteVisitRepository', () => {
       );
     const visit = await schedule('ORDER', '2026-10-15');
     const sale = await schedule('ORDER', '2026-10-22');
-    const collection = await schedule('COLLECTION', '2026-10-22');
+    const collection = await schedule('COLLECTION', '2026-10-23');
     // All of them pending, as the server may still send them (API ADR 0060).
     db.update(visits)
       .set({ status: 'SCHEDULED', replacedById: null, replacedByScheduledAt: null })

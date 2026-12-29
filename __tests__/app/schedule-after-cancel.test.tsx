@@ -7,6 +7,7 @@ import NewVisitScreen from '../../app/(app)/visit/new';
 import { resetNavigationLock } from '@/shared/hooks/use-app-router';
 import { useVisitDraftStore } from '@/stores/visit-draft.store';
 
+const mockText = (value: string | null) => (value ? <Text>{value}</Text> : null);
 const mockSchedule = jest.fn(async () => undefined);
 const mockCustomer = { id: 'customer-1', tradeName: 'El Pana', status: 'PROSPECT', zoneId: null };
 
@@ -28,7 +29,7 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 jest.mock('@/application/hooks/auth/use-auth-session', () => ({
-  useAuthSession: () => ({ isAdmin: false, isSupervisor: false }),
+  useAuthSession: () => ({ user: { id: 'juan' }, isAdmin: false, isSupervisor: false }),
 }));
 jest.mock('@/application/hooks/customers/use-customer', () => ({
   useCustomer: () => ({ customer: mockCustomer }),
@@ -56,7 +57,7 @@ jest.mock('@/presentation/features/visits/new-visit/customer-step', () => ({
   isSelectionAllowed: () => true,
 }));
 jest.mock('@/presentation/features/visits/new-visit/schedule-step', () => ({
-  ScheduleStep: () => null,
+  ScheduleStep: ({ error }: { error: string | null }) => mockText(error),
 }));
 // The router's testing library puts its own Reanimated mock, which the animated button lacks.
 jest.mock('@/presentation/components/ui/button', () => {
@@ -120,8 +121,10 @@ describe('scheduling a visit', () => {
         id: 'active',
         type: 'ORDER',
         status: 'SCHEDULED',
-        scheduledAt: '2026-12-21T05:00:00.000Z',
-        sellerName: 'Juan',
+        // The week the screen suggests, with another seller.
+        scheduledAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+        sellerId: 'ana',
+        sellerName: 'Ana',
         isGenerated: () => true,
       } as unknown as VisitEntity,
     ];
@@ -132,10 +135,33 @@ describe('scheduling a visit', () => {
 
     await fireEvent.press(screen.getByTestId('new-visit-next'));
     expect(mockSchedule).not.toHaveBeenCalled();
-    expect(screen.getByText(/Venta · .*21 de diciembre · Juan/)).toBeTruthy();
+    expect(screen.getByText(/Venta · .* · Ana/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('active-visit-confirm'));
     await waitFor(() => expect(mockSchedule).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(pathname()).not.toBe('/visit/new'));
+  });
+
+  it('asks for another day when the seller already visits the customer that day (app ADR 0042)', async () => {
+    // Every day the screen may suggest.
+    mockActive = Array.from({ length: 30 }, (_, days) => ({
+      id: `active-${days}`,
+      type: 'COLLECTION',
+      status: 'SCHEDULED',
+      scheduledAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+      sellerId: 'juan',
+      sellerName: 'Juan',
+      isGenerated: () => true,
+    })) as unknown as VisitEntity[];
+    await openTasks();
+    await act(async () =>
+      router.push('/visit/new?customerId=customer-1&type=ORDER&parentVisitId=none'),
+    );
+
+    await fireEvent.press(screen.getByTestId('new-visit-next'));
+
+    expect(screen.getByText(/ya tiene una tarea para ese día/)).toBeTruthy();
+    expect(screen.queryByTestId('active-visit-confirm')).toBeNull();
+    expect(mockSchedule).not.toHaveBeenCalled();
   });
 });

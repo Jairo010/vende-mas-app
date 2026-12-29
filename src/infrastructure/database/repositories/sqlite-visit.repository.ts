@@ -16,6 +16,7 @@ import { VisitEntity, type RescheduledVisit } from '@/core/entities/visit.entity
 import { CustomerDeactivatedError, CustomerNotFoundError } from '@/core/errors/customer.errors';
 import {
   VisitAlreadyInProgressError,
+  VisitAlreadyScheduledError,
   VisitCustomerNotInvoiceableError,
   VisitLostReasonRequiredError,
   VisitNotFoundError,
@@ -42,7 +43,7 @@ import {
   type StartVisitInput,
   type VisitFilter,
 } from '@/core/types/visit.types';
-import { planActiveVisits } from '@/core/value-objects/active-visits';
+import { planActiveVisits, visitInTheWay } from '@/core/value-objects/active-visits';
 import { distanceInMeters } from '@/core/value-objects/geo-distance';
 import type {
   CancelVisitRequestDto,
@@ -197,12 +198,20 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
           throw new VisitParentNotFoundError();
         }
       }
-      const { replaced, isGenerated } = planActiveVisits({
+      const { replaced, isGenerated, sameDay } = planActiveVisits({
+        type: input.type,
+        sellerId,
         date: toDateKey(scheduledAt),
         active: this.loadActive(tx, input.customerId),
         parent,
         dayOf: toDateKey,
       });
+      if (sameDay) {
+        throw new VisitAlreadyScheduledError(
+          sameDay.id,
+          sellerId === actor.userId ? null : sameDay.sellerName,
+        );
+      }
 
       tx.insert(visits)
         .values({
@@ -425,6 +434,14 @@ export class SqliteVisitRepository implements IVisitRepositoryPort {
         this.enqueue(tx, id, 'RESCHEDULE', compact(payload), now);
         return this.loadOrThrow(tx, id);
       }
+
+      const taken = visitInTheWay(
+        visit,
+        toDateKey(scheduledAt),
+        this.loadActive(tx, visit.customerId),
+        toDateKey,
+      );
+      if (taken) throw new VisitAlreadyScheduledError(taken.id);
 
       // Another day is another visit, and this one stays on its day as history (API ADR 0059). The
       // server creates it with this id, so whatever is done to it offline reaches the right one.

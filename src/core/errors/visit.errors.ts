@@ -92,6 +92,22 @@ export class VisitRescheduleToPastError extends DomainError {
   }
 }
 
+/** The seller already visits the customer that day (API ADR 0074). */
+export class VisitAlreadyScheduledError extends DomainError {
+  public readonly code = 'VISIT_ALREADY_SCHEDULED';
+
+  /** `otherSeller`: the one chosen for the visit, when it is not the person who schedules it. */
+  constructor(existingId: string, otherSeller?: string | null) {
+    super(
+      otherSeller
+        ? `Ya existe una tarea para ese día con ${otherSeller}: cambia la fecha o el vendedor`
+        : 'Este cliente ya tiene una tarea para ese día: elige otra fecha',
+      409,
+      { existingId },
+    );
+  }
+}
+
 /** A visit is moved at most one month ahead (API ADR 0059). */
 export class VisitRescheduleTooFarError extends DomainError {
   public readonly code = 'VISIT_RESCHEDULE_TOO_FAR';
